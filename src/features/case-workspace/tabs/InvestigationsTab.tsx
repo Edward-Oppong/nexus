@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useCase } from '../../../app/providers/CaseContext';
 import { usePersona } from '../../../app/providers/PersonaContext';
 import { FlaskConical, Plus, CheckCircle2, Clock, AlertTriangle, TrendingUp, TrendingDown, Minus, Trash2 } from 'lucide-react';
@@ -102,7 +102,7 @@ export const InvestigationsTab: React.FC = () => {
                     style={{
                       padding: '10px 12px',
                       background: isSelected ? 'var(--bg-subtle)' : 'var(--bg-subtle)',
-                      border: `1px solid ${isSelected ? 'var(--text-primary)' : 'var(--border-subtle)'}`,
+                      border: `1px solid ${isSelected ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
                       borderRadius: '4px',
                       cursor: 'pointer',
                     }}
@@ -169,7 +169,7 @@ export const InvestigationsTab: React.FC = () => {
                     style={{
                       padding: '10px 12px',
                       background: isSelected ? 'var(--bg-subtle)' : 'var(--bg-surface)',
-                      border: `1px solid ${isSelected ? 'var(--text-primary)' : 'var(--border-subtle)'}`,
+                      border: `1px solid ${isSelected ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
                       borderRadius: '4px',
                       cursor: 'pointer',
                     }}
@@ -228,7 +228,7 @@ export const InvestigationsTab: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '16px' }}>
                 <div>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>
-                    ORDER ID: {selectedOrder.id} · {selectedOrder.category}
+                    ORDER ID: {selectedOrder.id} Â· {selectedOrder.category}
                   </span>
                   <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
                     {selectedOrder.testName}
@@ -642,3 +642,4 @@ export const InvestigationsTab: React.FC = () => {
     </div>
   );
 };
+

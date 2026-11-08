@@ -581,13 +581,15 @@ export const CaseIntakeWorkspace: React.FC = () => {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: 'center',
-          padding: '40px 24px',
+          justifyContent: 'flex-start',
+          padding: '68px 24px 64px',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
         }}
       >
-        <div style={{ maxWidth: '960px', width: '100%' }}>
+        <div style={{ maxWidth: '960px', width: '100%', marginTop: '12px' }}>
           {/* Header */}
-          <div style={{ textAlign: 'center', marginBottom: '32px' }}>
+          <div style={{ textAlign: 'center', marginBottom: '36px' }}>
             <div
               style={{
                 display: 'inline-flex',

@@ -730,9 +730,11 @@ export function inferCaseTriage(
 
   if (/(cardio|heart|murmur|chest pain|valve|vegetation|troponin|arrhythmia|bicuspid|stemi|nstemi|angina)/.test(fullText)) {
     targetSpecialty = 'Cardiology';
-  } else if (/(pulmon|lung|breath|dyspnea|embolism|pleuritic|respiratory|pneumonia|spo2|hypoxia)/.test(fullText)) {
+  } else if (/(appendic|abdominal|periton|epigastric|hypochondriac|iliac fossa|mcburney|gastro|vomiting|diarrhea|liver|jaundice|cholecyst|melena|hematochezia)/.test(fullText)) {
+    targetSpecialty = 'Gastroenterology & General Surgery';
+  } else if (/(pulmon|lung|shortness of breath|breathless|dyspnea|embolism|pleuritic|respiratory|pneumonia|hypox(?:ia|emic)|rales|crackles|wheez|stridor|broncho)/.test(fullText)) {
     targetSpecialty = 'Respiratory Medicine & Pulmonology';
-  } else if (/(infect|fever|pyrexia|culture|sepsis|endocarditis|bacteremia|strep|staph|abscess)/.test(fullText)) {
+  } else if (/(infect|malaria|fever|pyrexia|culture|sepsis|endocarditis|bacteremia|strep|staph|abscess)/.test(fullText)) {
     targetSpecialty = 'Infectious Diseases';
   } else if (/(neuro|stroke|seizure|syncope|headache|weakness|numbness|paralysis)/.test(fullText)) {
     targetSpecialty = 'Neurology & Stroke Care';

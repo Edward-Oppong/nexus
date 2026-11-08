@@ -1,4 +1,7 @@
-:root {
+:root,
+[data-theme='light'],
+html[data-theme='light'],
+body.light {
   /* Color Palette - Swiss/Nordic Clinical Restraint (Light Mode Default) */
   --bg-app: #F8FAFC;
   --bg-surface: #FFFFFF;
@@ -98,7 +101,9 @@
    DARK MODE PALETTE — High-End Clinical Flight Deck
    Deep obsidian-slate backdrop with calibrated high-contrast typography
    ────────────────────────────────────────────────────────── */
-[data-theme='dark'] {
+[data-theme='dark'],
+html[data-theme='dark'],
+body.dark {
   --bg-app: #080D1A;
   --bg-surface: #0F172A;
   --bg-subtle: #182234;

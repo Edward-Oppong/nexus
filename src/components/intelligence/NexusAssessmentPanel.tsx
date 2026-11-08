@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useCase } from '../../app/providers/CaseContext';
 import {
   Sparkles,
@@ -44,10 +44,10 @@ export const NexusAssessmentPanel: React.FC = () => {
     return (
       <div
         style={{
-          background: 'linear-gradient(135deg, var(--text-primary) 0%, var(--text-primary) 100%)',
+          background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
           borderRadius: '10px',
           padding: '24px',
-          color: 'var(--text-primary)',
+          color: '#F8FAFC',
           marginBottom: '20px',
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
         }}
@@ -117,7 +117,7 @@ export const NexusAssessmentPanel: React.FC = () => {
     );
   }
 
-  // ── Live Pipeline Progress Stepper ─────────────────────────
+  // â”€â”€ Live Pipeline Progress Stepper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   if (isRunningAnalysis) {
     const stages = [
       { index: 1, label: 'Data Quality & Bounds Check', shortLabel: 'Data QA' },
@@ -129,10 +129,10 @@ export const NexusAssessmentPanel: React.FC = () => {
     return (
       <div
         style={{
-          background: 'linear-gradient(135deg, var(--text-primary) 0%, var(--text-primary) 100%)',
+          background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
           borderRadius: '10px',
           padding: '24px 28px',
-          color: 'var(--text-primary)',
+          color: '#F8FAFC',
           marginBottom: '20px',
           boxShadow: '0 4px 20px rgba(0,0,0,0.2)',
           border: '1px solid rgba(56,189,248,0.15)',
@@ -285,9 +285,9 @@ export const NexusAssessmentPanel: React.FC = () => {
       {/* Header Banner */}
       <div
         style={{
-          background: 'linear-gradient(135deg, var(--text-primary) 0%, var(--text-primary) 100%)',
+          background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
           padding: '16px 20px',
-          color: 'var(--text-primary)',
+          color: '#F8FAFC',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -319,7 +319,7 @@ export const NexusAssessmentPanel: React.FC = () => {
                   fontWeight: 700,
                   letterSpacing: '-0.01em',
                   whiteSpace: 'nowrap',
-                  color: 'var(--bg-surface)',
+                  color: '#F8FAFC',
                 }}
               >
                 Nexus Clinical Assessment
@@ -348,7 +348,9 @@ export const NexusAssessmentPanel: React.FC = () => {
                 {nexusAssessment.status === 'REVIEW_REQUIRED' ? (
                   <>
                     <AlertTriangle size={12} />
-                    {`REVIEW REQUIRED (${unreviewedCount} UNRESOLVED)`}
+                    {unreviewedCount > 0
+                      ? `CLINICIAN REVIEW REQUIRED (${unreviewedCount} UNVERIFIED ITEMS)`
+                      : 'WORKUP IN PROGRESS Â· CLINICAL REVIEW REQUIRED'}
                   </>
                 ) : (
                   nexusAssessment.status
@@ -380,13 +382,13 @@ export const NexusAssessmentPanel: React.FC = () => {
                 ) : (
                   <ShieldAlert size={12} />
                 )}
-                Safety: {nexusAssessment.safetyBoundary}
+                {nexusAssessment.safetyBoundary === 'OK' ? 'Safety: 0 Rule Violations' : `Safety Alert: ${nexusAssessment.safetyBoundary}`}
               </span>
             </div>
             <div
               style={{
                 fontSize: '11px',
-                color: 'var(--text-muted)',
+                color: 'rgba(248, 250, 252, 0.6)',
                 marginTop: '5px',
                 display: 'flex',
                 alignItems: 'center',
@@ -395,9 +397,9 @@ export const NexusAssessmentPanel: React.FC = () => {
               }}
             >
               <span style={{ whiteSpace: 'nowrap' }}>Model: {nexusAssessment.modelName}</span>
-              <span style={{ color: 'var(--text-secondary)' }}>•</span>
+              <span style={{ color: 'rgba(248, 250, 252, 0.4)' }}>·</span>
               <span style={{ whiteSpace: 'nowrap' }}>Pipeline: v{nexusAssessment.pipelineVersion}</span>
-              <span style={{ color: 'var(--text-secondary)' }}>•</span>
+              <span style={{ color: 'rgba(248, 250, 252, 0.4)' }}>·</span>
               <span style={{ whiteSpace: 'nowrap' }}>
                 Generated: {new Date(nexusAssessment.createdAt).toLocaleTimeString()}
               </span>
@@ -568,7 +570,7 @@ export const NexusAssessmentPanel: React.FC = () => {
                       border: `1px solid ${finding.status === 'UNREVIEWED' ? 'var(--warning-border)' : 'var(--border-subtle)'}`,
                       borderRadius: '8px',
                       padding: '12px 14px',
-                      background: finding.status === 'UNREVIEWED' ? '#FFFDF5' : 'var(--bg-surface)',
+                      background: finding.status === 'UNREVIEWED' ? 'var(--warning-subtle)' : 'var(--bg-surface)',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
@@ -579,8 +581,8 @@ export const NexusAssessmentPanel: React.FC = () => {
                             fontWeight: 700,
                             padding: '2px 6px',
                             borderRadius: '4px',
-                            background: 'var(--bg-app)',
-                            color: 'var(--bg-surface)',
+                            background: 'var(--nexus-tag-bg)',
+                            color: 'var(--nexus-tag-text)',
                           }}
                         >
                           {finding.findingType}
@@ -844,3 +846,5 @@ export const NexusAssessmentPanel: React.FC = () => {
     </div>
   );
 };
+
+

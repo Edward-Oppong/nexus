@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import { useCase } from '../../../app/providers/CaseContext';
 import { useDrawer } from '../../../app/providers/DrawerContext';
 import { usePersona } from '../../../app/providers/PersonaContext';
@@ -65,7 +65,7 @@ export const ReasoningTab: React.FC = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 10px', marginBottom: '4px' }}>
             <span className="badge badge-nexus" style={{ whiteSpace: 'nowrap' }}>
-              ⬡ Nexus Clinical Intelligence Engine v2.5 (Production Live)
+              â¬¡ Nexus Clinical Intelligence Engine v2.5 (Production Live)
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
               Multi-hypothesis differential decomposition & human review
@@ -152,7 +152,7 @@ export const ReasoningTab: React.FC = () => {
                 onClick={() => setSelectedHypothesisId(hyp.id)}
                 style={{
                   background: isSelected ? 'var(--bg-surface)' : 'var(--bg-subtle)',
-                  border: `2px solid ${isSelected ? 'var(--text-primary)' : 'var(--border-subtle)'}`,
+                  border: `2px solid ${isSelected ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
                   borderRadius: '6px',
                   padding: '16px',
                   cursor: 'pointer',
@@ -179,7 +179,7 @@ export const ReasoningTab: React.FC = () => {
                         borderRadius: '4px',
                       }}
                     >
-                      ● {hyp.status}
+                      â— {hyp.status}
                     </span>
                   </div>
 
@@ -201,7 +201,7 @@ export const ReasoningTab: React.FC = () => {
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  <span>✓ {hyp.supportingFindingIds.length} sup</span>
+                  <span>âœ“ {hyp.supportingFindingIds.length} sup</span>
                   <span>! {hyp.contradictingFindingIds.length} con</span>
                   <span>? {hyp.informationGapIds.length} gap</span>
                 </div>
@@ -240,7 +240,7 @@ export const ReasoningTab: React.FC = () => {
             style={{
               background: 'var(--bg-subtle)',
               border: '1px solid var(--border-medium)',
-              borderLeft: '4px solid var(--text-primary)',
+              borderLeft: '4px solid var(--accent-primary)',
               borderRadius: '4px',
               padding: '14px',
               fontSize: '13px',
@@ -288,7 +288,7 @@ export const ReasoningTab: React.FC = () => {
                         lineHeight: 1.3,
                       }}
                     >
-                      ✓ {getFindingLabel(id)}
+                      âœ“ {getFindingLabel(id)}
                     </div>
                   ))}
                 </div>
@@ -595,3 +595,4 @@ export const ReasoningTab: React.FC = () => {
     </div>
   );
 };
+

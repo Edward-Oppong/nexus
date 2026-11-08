@@ -192,7 +192,7 @@ export const AppShell: React.FC = () => {
         <GlobalNav />
 
         {/* Active Content Workspace */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', backgroundColor: 'var(--bg-app)', color: 'var(--text-primary)' }}>
           {renderCurrentView()}
         </div>
       </div>

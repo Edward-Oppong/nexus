@@ -447,13 +447,13 @@ export class AutonomousClinicalProvider implements ReasoningProvider {
       if (hasElevatedInflammatory) capScore += 2;
 
       let anatomicalFocus = '';
-      if (fullCaseContext.includes('right lower') || fullCaseContext.includes('rll')) {
+      if (/(right lower lobe|rll|right base|right lung base|right lower lung)/i.test(fullCaseContext)) {
         anatomicalFocus = ' — Right Lower-Lobe Involvement';
-      } else if (fullCaseContext.includes('left lower') || fullCaseContext.includes('lll')) {
+      } else if (/(left lower lobe|lll|left base|left lung base|left lower lung)/i.test(fullCaseContext)) {
         anatomicalFocus = ' — Left Lower-Lobe Involvement';
-      } else if (fullCaseContext.includes('right upper') || fullCaseContext.includes('rul')) {
+      } else if (/(right upper lobe|rul|right apex|right lung apex)/i.test(fullCaseContext)) {
         anatomicalFocus = ' — Right Upper-Lobe Involvement';
-      } else if (fullCaseContext.includes('bilateral')) {
+      } else if (/(bilateral.*infiltrate|bilateral.*crackles|diffuse pulmonary)/i.test(fullCaseContext)) {
         anatomicalFocus = ' — Bilateral Involvement';
       }
 
@@ -741,6 +741,64 @@ export class AutonomousClinicalProvider implements ReasoningProvider {
         missingInformation: ['Direct operative inspection during appendectomy or cross-sectional contrast imaging'],
         evidenceSourceIds: [],
       });
+
+      // Broad acute abdominal and febrile differential when imaging is pending
+      if (!hasCompletedAppendixImaging) {
+        candidates.push({
+          label: 'Acute Gastroenteritis',
+          status: 'Uncertain',
+          score: 8,
+          rationale: 'Acute onset abdominal discomfort, pyrexia, and nausea. Requires evaluation of stool frequency, character, and hydration status.',
+          supportingFindingIds: [...abdoFindingIds, ...fevFindingIds].slice(0, 3),
+          contradictingFindingIds: [],
+          missingInformation: ['Assessment of diarrhea, stool frequency, and hydration status', 'Stool microscopy / culture if dysentery symptoms emerge'],
+          evidenceSourceIds: [],
+        });
+
+        candidates.push({
+          label: 'Malaria (Endemic Febrile Screening)',
+          status: 'Uncertain',
+          score: 7,
+          rationale: 'Acute febrile illness accompanied by nausea, anorexia, and constitutional abdominal discomfort; vital differential in Ghana and tropical endemic settings.',
+          supportingFindingIds: [...fevFindingIds, ...abdoFindingIds].slice(0, 3),
+          contradictingFindingIds: [],
+          missingInformation: ['Malaria Rapid Diagnostic Test (RDT) or Giemsa-stained blood film', 'Travel and endemic exposure history'],
+          evidenceSourceIds: [],
+        });
+
+        candidates.push({
+          label: 'Urinary Tract Infection / Acute Pyelonephritis',
+          status: 'Uncertain',
+          score: 6,
+          rationale: 'Febrile illness with systemic tachycardia and non-localized abdominal discomfort. Urinalysis and urine microscopy indicated.',
+          supportingFindingIds: [...fevFindingIds, ...abdoFindingIds].slice(0, 3),
+          contradictingFindingIds: [],
+          missingInformation: ['Clean-catch dipstick urinalysis and urine microscopy', 'Urine culture and antimicrobial sensitivities'],
+          evidenceSourceIds: [],
+        });
+
+        candidates.push({
+          label: 'Acute Cholecystitis',
+          status: 'Uncertain',
+          score: 5,
+          rationale: 'Pyrexia, nausea, reduced appetite, and abdominal pain. Requires focused right upper quadrant palpation and biliary sonography.',
+          supportingFindingIds: [...abdoFindingIds, ...fevFindingIds].slice(0, 3),
+          contradictingFindingIds: [],
+          missingInformation: ['Transabdominal ultrasound of gallbladder and biliary tree', 'Liver function tests (LFTs) and serum bilirubin'],
+          evidenceSourceIds: [],
+        });
+
+        candidates.push({
+          label: 'Enteric Fever (Typhoid)',
+          status: 'Uncertain',
+          score: 5,
+          rationale: 'Sustained pyrexia and constitutional abdominal symptoms in an endemic region; blood cultures and serology indicated if fever persists.',
+          supportingFindingIds: [...fevFindingIds, ...abdoFindingIds].slice(0, 3),
+          contradictingFindingIds: [],
+          missingInformation: ['Serial blood cultures prior to antibiotic initiation', 'Stool culture and Widal / Typhidot serology where indicated'],
+          evidenceSourceIds: [],
+        });
+      }
     }
 
     // ──────────────────────────────────────────────────────────
