@@ -20,6 +20,8 @@ export interface CriteriaItemResult {
 export interface CriteriaEvaluation {
   criteriaId: string;
   criteriaName: string;
+  diagnosticLabel: string;
+  differentialLabels?: string[];
   version: string;
   evaluatedAt: string;
   overallStatus: 'DEFINITE' | 'POSSIBLE' | 'REJECTED' | 'HIGH_PROBABILITY' | 'INTERMEDIATE_PROBABILITY' | 'LOW_PROBABILITY';
@@ -187,6 +189,8 @@ export const ModifiedDukeEvaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: DUKE-2023',
       criteriaName: '2023 Duke-ISCVID Modified Criteria for Infective Endocarditis',
+      diagnosticLabel: 'Infective Endocarditis',
+      differentialLabels: [],
       version: '2023.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -331,6 +335,8 @@ export const AcuteAppendicitisEvaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: WSES-APP-2020',
       criteriaName: 'WSES 2020 Jerusalem Guidelines & Alvarado Scoring for Acute Appendicitis',
+      diagnosticLabel: 'Acute Appendicitis',
+      differentialLabels: ['Mesenteric Adenitis', 'Meckel Diverticulitis / Cecal Diverticulitis'],
       version: '2020.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -449,6 +455,8 @@ export const MalariaEvaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: WHO-MALARIA-2023',
       criteriaName: 'WHO Guidelines for Malaria Diagnostic Standards',
+      diagnosticLabel: 'Malaria (Endemic Febrile Presentation)',
+      differentialLabels: [],
       version: '2023.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -534,6 +542,8 @@ export const AcuteGastroenteritisEvaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: NICE-AGE-2024',
       criteriaName: 'NICE / WHO Clinical Diagnostic Criteria for Acute Gastroenteritis',
+      diagnosticLabel: 'Acute Gastroenteritis',
+      differentialLabels: [],
       version: '2024.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -633,6 +643,8 @@ export const AcuteCholecystitisEvaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: TOKYO-TG18',
       criteriaName: 'Tokyo Guidelines 2018 (TG18/TG20) Criteria for Acute Cholecystitis',
+      diagnosticLabel: 'Acute Cholecystitis',
+      differentialLabels: [],
       version: '2018.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -734,6 +746,8 @@ export const UrinaryTractInfectionEvaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: EAU-UTI-2024',
       criteriaName: 'EAU / IDSA Diagnostic Criteria for Urological Infections & Pyelonephritis',
+      diagnosticLabel: 'Urinary Tract Infection / Acute Pyelonephritis',
+      differentialLabels: [],
       version: '2024.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -832,6 +846,8 @@ export const EntericFeverEvaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: WHO-TYPHOID-2023',
       criteriaName: 'WHO Surveillance and Diagnostic Standards for Enteric Fever (Typhoid)',
+      diagnosticLabel: 'Enteric Fever (Typhoid)',
+      differentialLabels: [],
       version: '2023.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -913,6 +929,8 @@ export const Sepsis3Evaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: SEPSIS-3',
       criteriaName: 'Third International Consensus Definitions for Sepsis and Septic Shock (Sepsis-3)',
+      diagnosticLabel: 'Sepsis-3 with Suspected Infection',
+      differentialLabels: [],
       version: '2021.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -1011,6 +1029,8 @@ export const CommunityAcquiredPneumoniaEvaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: CAP-2024',
       criteriaName: 'BTS / IDSA Diagnostic Criteria for Community-Acquired Pneumonia',
+      diagnosticLabel: 'Community-Acquired Pneumonia (CAP)',
+      differentialLabels: ['Acute Viral Bronchitis / Atypical Pneumonitis'],
       version: '2024.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -1067,6 +1087,12 @@ export const Esi1ResuscitationEvaluator: ClinicalCriteriaEvaluator = {
     return {
       criteriaId: 'CRITERIA: AHA-ACLS-2024',
       criteriaName: 'AHA / ERC Guidelines for Cardiopulmonary Resuscitation (ESI 1)',
+      diagnosticLabel: 'Ventricular Fibrillation (VF) / Sudden Cardiac Arrest',
+      differentialLabels: [
+        'Acute ST-Elevation Myocardial Infarction (STEMI) with Cardiogenic Shock',
+        'Severe Anaphylactic Shock with Airway Compromise',
+        'Tension Pneumothorax / Obstructive Shock',
+      ],
       version: '2024.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,

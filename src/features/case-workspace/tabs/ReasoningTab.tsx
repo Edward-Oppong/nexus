@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useCase } from '../../../app/providers/CaseContext';
 import { useDrawer } from '../../../app/providers/DrawerContext';
 import { usePersona } from '../../../app/providers/PersonaContext';

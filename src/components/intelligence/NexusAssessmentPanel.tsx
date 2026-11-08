@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useCase } from '../../app/providers/CaseContext';
 import {
   Sparkles,
