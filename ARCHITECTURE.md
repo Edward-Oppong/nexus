@@ -41,6 +41,9 @@ This document is the authoritative technical reference for the Nexus Clinical Wo
 ### 3-Zone Workstation Information Architecture & Layout
 ![Nexus Workstation Layout](docs/assets/nexus-workstation-layout.png)
 
+### Clinical Reasoning & Interactive Differential Refinement Engine (No Black Box)
+![Nexus Differential Refinement & Accredited Criteria Engine](docs/assets/nexus-differential-refinement.png)
+
 ```
 +----------------------------------------------------------+
 |                    BROWSER / CLIENT                      |
@@ -989,6 +992,105 @@ Verified against an adversarial matrix (`src/test_adversarial_validation.ts`):
 - **Phase 2: Evidence Integrity (Tests 11–17)**: Rejection of hallucinated cardiac hypotheses in non-cardiac cases, altered value detection, unit-safe observation handling, and finding deduplication.
 - **Phase 3: Negation Robustness (Tests 18–26)**: 15 distinct clinical negation forms tested with 0.0% negative-evidence error rate. Correct suppression of denied symptoms in mixed presentations.
 - **Phase 4: Clinical Reasoning (Tests 27–35)**: Correct primary diagnosis identification (100%), suppression of cross-specialty differential pollution (ACS/Stroke/PE suppressed in pure acute abdomen), Sepsis-3 organ dysfunction gate enforcement, 3-check redundant test filtering, and zero "standard of care" non-attributable phrasing.
+
+---
+
+### Dynamic Accredited Criteria Engine & Suite (`criteria-engine.ts`)
+
+To eliminate static differential boilerplate templates and black-box diagnostic shortcuts, all candidate hypotheses are synthesized dynamically from accredited clinical practice guidelines:
+
+```mermaid
+flowchart TD
+    subgraph Intake["Clinical Ingestion Layer"]
+        V[Vital Signs Telemetry]
+        F[Discrete Verified Findings]
+        H[Chief Complaint & HPI]
+        O[Observation Stream]
+    end
+
+    subgraph Suite["Accredited Guideline Criteria Suite (criteria-engine.ts)"]
+        WSES["WSES Jerusalem 2020\n(Acute Appendicitis)"]
+        WHO["WHO Malaria 2023\n(RDT & Thick Smear)"]
+        TG18["Tokyo Guidelines TG18\n(Acute Cholecystitis)"]
+        EAU["EAU / IDSA 2024\n(Acute UTI & Pyelonephritis)"]
+        NICE["NICE CG84 Criteria\n(Acute Gastroenteritis)"]
+        SEP["Sepsis-3 Consensus\n(qSOFA & Organ Dysfunction)"]
+        ATS["IDSA / ATS Guidelines\n(Community-Acquired Pneumonia)"]
+        DUKE["Modified Duke Criteria\n(Infective Endocarditis)"]
+        ACLS["AHA / ACLS Guidelines\n(Hemodynamic Instability)"]
+    end
+
+    subgraph Synthesis["Dynamic Hypothesis Synthesizer (differential-generator.ts)"]
+        ACTIVE["Active Criteria Evaluations\n(DEFINITE | HIGH_PROB | INSUFFICIENT)"]
+        RULED["Refuted Criteria Evaluations\n(REJECTED by Counter-Evidence)"]
+    end
+
+    subgraph Output["No-Black-Box Outcomes"]
+        CAND["Active Candidate Hypotheses\n• Governing Guideline Citation\n• Plain-Language Grounding Rationale\n• Linked Patient Finding IDs\n• Actionable Information Gaps"]
+        REFUTED["Ruled-Out Differentials\n• Struck-Through Disease Title\n• Explicit Negative Test Reason\n• Zero Lingering Ambiguity"]
+    end
+
+    Intake --> Suite
+    Suite --> Synthesis
+    ACTIVE --> CAND
+    RULED --> REFUTED
+```
+
+**The 10 Accredited Guideline Evaluators:**
+1. **WSES Jerusalem 2020 Guidelines (`wsesEvaluation`)**: Evaluates migratory RLQ pain, fever >38.0°C, leukocytosis, localized peritonitis, and ultrasound findings (>6mm dilated non-compressible appendix). Excludes acute appendicitis if ultrasound explicitly documents a compressible normal appendix <6mm without inflammatory stranding.
+2. **WHO Malaria Guidelines 2023 (`malariaEvaluation`)**: Evaluates acute fever, chills, rigors, and endemic travel/residence. Formally **rejects** malaria when a rapid diagnostic test (RDT) or thick blood film is verified negative for Plasmodium parasites.
+3. **Tokyo Guidelines TG18 (`tokyoEvaluation`)**: Evaluates Murphy's sign, RUQ pain, inflammatory markers, and ultrasound/CT evidence of acute cholecystitis. Formally refutes cholecystitis when imaging documents a normal thin-walled gallbladder and clear biliary tree.
+4. **EAU / IDSA 2024 Guidelines (`eauUtEvaluation`)**: Evaluates dysuria, flank/suprapubic pain, fever, and urinalysis (nitrites and leukocyte esterase). Formally refutes UTI/pyelonephritis when urinalysis is confirmed negative for pyuria and bacteriuria.
+5. **NICE CG84 Criteria (`niceGastroEvaluation`)**: Evaluates acute onset nausea, vomiting, watery diarrhea, and cramping abdominal pain without localized peritoneal signs.
+6. **Sepsis-3 International Consensus (`sepsis3Evaluation`)**: Enforces strict organ dysfunction gating (qSOFA criteria: altered mentation, systolic BP <=100 mmHg, respiratory rate >=22/min). Hemodynamically stable patients without organ dysfunction are never assigned systemic sepsis.
+7. **IDSA / ATS Consensus Guidelines (`idsaAtsCapEvaluation`)**: Requires genuine respiratory findings (cough, purulent sputum, dyspnea, focal crackles, or chest radiography consolidation) before generating pneumonia hypotheses. Zero hallucinated respiratory findings.
+8. **Modified Duke Criteria (`dukeEndocarditisEvaluation`)**: Major and minor criteria evaluation for bacteremia, new valvular murmur, and echocardiographic vegetation.
+9. **AHA / ACLS Resuscitation Criteria (`aclsInstabilityEvaluation`)**: Severe hemodynamic compromise, life-threatening arrhythmias, and shock states.
+10. **Acute Musculoskeletal Criteria**: Strain, sprain, or mechanical trauma without systemic infectious signs.
+
+---
+
+### Interactive Clinician Differential Refinement Console ("No Black Box")
+
+Nexus introduces point-of-care differential narrowing directly inside `ReasoningTab.tsx`, allowing the attending physician to interactively refine candidate hypotheses:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Clinician as Attending Physician
+    participant UI as ReasoningTab (Refinement Console)
+    participant Ctx as CaseContext (addBedsideFinding)
+    participant Eng as Criteria Suite (criteria-engine)
+    participant Diff as Differential Generator
+    participant DB as Persistence & Audit Trail
+
+    Clinician->>UI: Selects bedside test chip or types custom POCUS result<br/>(e.g., "Malaria RDT: Negative" or "US: 9mm Inflamed Appendix")
+    UI->>Ctx: addBedsideFindingAndNarrowDifferential(text, category)
+    Note over Ctx: Mints verified ClinicalFinding<br/>(provenance: HUMAN_ENTERED, status: VERIFIED)
+    Ctx->>Eng: evaluateCriteriaSuite(contextWithNewFinding)
+    Note over Eng: Criteria re-evaluated against guideline rules.<br/>Malaria RDT negative -> WHO criteria REJECTED<br/>Appendix 9mm -> WSES criteria DEFINITE
+    Eng->>Diff: generateDifferentialHypotheses(suiteResult)
+    Diff-->>Ctx: { hypotheses: [Appendicitis (Supported)], ruledOutDifferentials: [Malaria (Refuted)] }
+    Ctx->>DB: Save updated case & mint audit event (eventType: UPDATED)
+    Ctx-->>UI: Real-time state re-render
+    Note over UI: Appendicitis elevated to Supported.<br/>Malaria moved to Ruled-Out Differentials section with counter-evidence note.
+    Clinician->>UI: Optionally clicks "Reset to Baseline" to revert bedside additions
+```
+
+**Key UI Elements:**
+1. **Quick Bedside Preset Chips**: Color-coded action buttons for point-of-care ultrasound (`US: 9mm Inflamed Appendix`, `US: Normal Appendix <6mm`), rapid diagnostics (`Malaria RDT: Negative`, `Malaria RDT: Positive`), physical examination (`McBurney Tenderness & Guarding`, `Abdomen Soft & Non-Tender`), and rapid labs (`Urinalysis: Normal`, `Urinalysis: Positive`).
+2. **Custom Observation Form**: Free-text input with category dropdown (`Physical Exam`, `Imaging`, `Laboratory`, `Clinical Sign`) allowing entry of any clinical observation or lab finding.
+3. **Transparent Guideline Provenance on Every Card**:
+   - Accredited Guideline Citation Badge (`WSES 2020`, `WHO 2023`, `Tokyo TG18`, `EAU 2024`, `NICE CG84`).
+   - Plain-Language Clinical Grounding Rationale (explaining why this condition was included based on the patient's verified presentation).
+   - Traceable Verified Finding Badges (linking to exact patient finding IDs).
+   - Actionable Diagnostic Information Gaps (showing tests required to reach definitive diagnosis).
+4. **Ruled-Out / Refuted Differentials Section**:
+   - Struck-through diagnosis title.
+   - `RULED OUT BY COUNTER-EVIDENCE` badge.
+   - Explicit clinical refutation explanation (e.g., *"Malaria excluded by negative parasitological rapid diagnostic test (RDT) and negative thick blood film under WHO Malaria Guidelines 2023"*).
+   - Governing guideline attribution.
+5. **Reset to Baseline Presentation**: Instant 1-click restore restoring initial intake differential hypotheses.
 
 ---
 

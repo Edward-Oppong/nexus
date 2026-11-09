@@ -18,6 +18,9 @@ Nexus is a structured clinical reasoning environment — not an AI chatbot, not 
 ### 3-Zone Clinical Flight Deck UI
 ![Nexus Workstation Layout](docs/assets/nexus-workstation-layout.png)
 
+### Clinical Reasoning & Interactive Differential Refinement Engine (No Black Box)
+![Nexus Differential Refinement & Accredited Criteria Engine](docs/assets/nexus-differential-refinement.png)
+
 ---
 
 ## Table of Contents
@@ -440,6 +443,62 @@ Fully compliant with EU MDR MDCG 2020-1 human-in-the-loop requirements:
 - Presents all machine-generated candidate hypotheses with supporting and contradicting finding linkage.
 - Clinicians explicitly select **"Accept Hypothesis"** (confirming primary diagnosis or working differential) or **"Exclude from Differential"** (mandating clinical justification).
 - Adjudications update canonical case status, timestamp the attending clinician's identity, and persist structured audit records.
+
+### Dynamic Accredited Criteria Engine & Interactive Refinement Console ("No Black Box")
+
+Nexus replaces static differential templates with runtime accredited guideline evaluation and interactive clinician refinement:
+
+```mermaid
+flowchart LR
+    subgraph Intake["Patient Presentation"]
+        F1["Abdominal Pain (24h)"]
+        F2["Fever 38.2°C"]
+        F3["Tachycardia 104 bpm"]
+        F4["Nausea & Anorexia"]
+    end
+
+    subgraph Suite["Accredited Guideline Suite"]
+        WSES["WSES 2020\n(Appendicitis)"]
+        WHO["WHO 2023\n(Malaria)"]
+        TG18["Tokyo TG18\n(Cholecystitis)"]
+        EAU["EAU 2024\n(UTI/Pyelo)"]
+        NICE["NICE CG84\n(Gastroenteritis)"]
+    end
+
+    subgraph Refinement["Refinement Console"]
+        POCUS["[+] US: 9mm Inflamed Appendix\n[-] US: Normal Appendix <6mm"]
+        RDT["[-] Malaria RDT: Negative\n[+] Malaria RDT: Positive"]
+        EXAM["[+] McBurney Tenderness & Guarding\n[-] Abdomen Soft & Non-Tender"]
+        LAB["[-] Urinalysis: Nitrite & Leuk Neg\n[+] Urinalysis: Positive Leukocytes"]
+    end
+
+    subgraph Outcomes["Differential Outcomes"]
+        ACT["Active Candidates (Supported)\n• Guideline Badges\n• Grounding Rationale\n• Linked Verified Findings\n• Information Gaps"]
+        REF["Ruled-Out Differentials\n• Struck-Through Diagnosis\n• Explicit Refutation Reason\n• Counter-Evidence Justification"]
+    end
+
+    Intake --> Suite
+    Suite --> ACT
+    Refinement -->|"Bedside Test Submitted"| Suite
+    Suite -->|"Positive / Confirmed Criteria"| ACT
+    Suite -->|"Negative Evidence / Refutation"| REF
+```
+
+#### Core Components & Behaviors:
+1. **Dynamic Accredited Criteria Suite (`criteria-engine.ts`)**:
+   - Zero hardcoded differential strings or boilerplate templates.
+   - Evaluates WSES Jerusalem 2020, WHO Malaria Guidelines 2023, Tokyo Guidelines TG18, EAU/IDSA 2024, NICE CG84, Sepsis-3, and IDSA/ATS CAP.
+   - Generates primary candidates and guideline-stipulated secondary differentials dynamically from satisfied criteria.
+2. **Interactive Clinician Refinement Console (`ReasoningTab.tsx` & `CaseContext.tsx`)**:
+   - One-click bedside chips for POCUS, rapid malaria RDTs, physical peritoneal signs, and rapid urinalysis.
+   - Free-text input field for custom bedside findings or rapid lab values with category selector (`Physical Exam`, `Imaging`, `Laboratory`, `Clinical Sign`).
+   - "Submit Finding & Narrow Differential" immediately updates verified findings, re-runs the guideline criteria suite, and updates candidates without black-box heuristics.
+   - "Reset to Baseline" button allows restoring initial intake differential hypotheses at any time.
+3. **Ruled-Out / Refuted Differentials Section**:
+   - Automatically moves candidate hypotheses with negative diagnostic investigations (e.g., negative malaria RDT, normal appendix <6mm, normal urinalysis) into a dedicated "Ruled Out / Refuted Differentials" section.
+   - Displays struck-through diagnosis title, `RULED OUT BY COUNTER-EVIDENCE` badge, governing guideline citation, and explicit clinical refutation statement.
+4. **Adversarial Validation Suite (100% Pass / 35/35 Tests)**:
+   - Full adversarial regression matrix (`src/test_adversarial_validation.ts`) validating 0.0% cross-case contamination, rejection of hallucinated claims, 15 clinical negation syntax forms, and 100% diagnostic accuracy.
 
 ---
 
