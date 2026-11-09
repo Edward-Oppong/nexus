@@ -422,6 +422,7 @@ export async function createPatientCase(
         })),
       findings: clinicalFindings,
       hypotheses: diffResult.hypotheses,
+      ruledOutDifferentials: diffResult.ruledOutDifferentials || [],
       uncertainty: diffResult.uncertainty,
       informationGaps: diffResult.informationGaps,
       investigations: diffResult.informationGaps.map((gap, idx) => {

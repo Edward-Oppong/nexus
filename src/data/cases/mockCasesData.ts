@@ -23,6 +23,7 @@ export interface FullSyntheticCase {
   pastMedicalHistory: string[];
   findings: ClinicalFinding[];
   hypotheses: CandidateHypothesis[];
+  ruledOutDifferentials?: Array<{ title: string; governingGuideline: string; refutationReason: string }>;
   uncertainty: QualitativeUncertainty;
   informationGaps: InformationGap[];
   investigations: InvestigationOrder[];

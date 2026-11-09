@@ -318,10 +318,19 @@ export const AcuteAppendicitisEvaluator: ClinicalCriteriaEvaluator = {
     const majorMet = items.filter((i) => i.category === 'MAJOR' && i.status === 'MET').length;
     const minorMet = items.filter((i) => i.category === 'MINOR' && i.status === 'MET').length;
 
+    const hasNormalAppendix =
+      imagingStudies.some((s) => /normal appendix|appendix normal|diameter < 6|normal caliber|no acute appendicitis/i.test(s.value)) ||
+      hasAffirmative(textAll, 'normal appendix') ||
+      hasAffirmative(textAll, 'appendix normal caliber') ||
+      hasAffirmative(textAll, 'no appendicitis');
+
     let overallStatus: CriteriaEvaluation['overallStatus'] = 'REJECTED';
     let summarySentence = 'Insufficient clinical or radiological criteria for Acute Appendicitis.';
 
-    if (hasConfirmedImaging) {
+    if (hasNormalAppendix) {
+      overallStatus = 'REJECTED';
+      summarySentence = 'Normal appendix visualized on ultrasound (<6mm, compressible, no hyperemia); acute appendicitis excluded.';
+    } else if (hasConfirmedImaging) {
       overallStatus = 'DEFINITE';
       summarySentence = `Confirmed Acute Appendicitis on objective imaging with localized peritonism and inflammatory response (WSES 2020 Guidelines).`;
     } else if (hasPeritonism && hasInflammatory && hasAbdominalPain) {
@@ -332,11 +341,17 @@ export const AcuteAppendicitisEvaluator: ClinicalCriteriaEvaluator = {
       summarySentence = `Possible Acute Appendicitis based on acute abdominal pain, nausea/anorexia, and fever. Physical examination of RLQ and targeted ultrasound required to rule out acute surgical abdomen.`;
     }
 
+    const diffLabels = hasConfirmedImaging
+      ? []
+      : hasNormalAppendix
+      ? ['Mesenteric Adenitis']
+      : ['Mesenteric Adenitis', 'Meckel Diverticulitis / Cecal Diverticulitis'];
+
     return {
       criteriaId: 'CRITERIA: WSES-APP-2020',
       criteriaName: 'WSES 2020 Jerusalem Guidelines & Alvarado Scoring for Acute Appendicitis',
       diagnosticLabel: 'Acute Appendicitis',
-      differentialLabels: ['Mesenteric Adenitis', 'Meckel Diverticulitis / Cecal Diverticulitis'],
+      differentialLabels: diffLabels,
       version: '2020.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -444,7 +459,16 @@ export const MalariaEvaluator: ClinicalCriteriaEvaluator = {
     let overallStatus: CriteriaEvaluation['overallStatus'] = 'REJECTED';
     let summarySentence = 'Insufficient criteria met for Malaria under WHO standards.';
 
-    if (hasConfirmedParasitemia) {
+    const hasNegativeMalaria =
+      malariaTests.some((t) => /negative|nil|non-reactive|no parasites|0 parasites/i.test(t.value)) ||
+      hasAffirmative(textAll, 'malaria rdt negative') ||
+      hasAffirmative(textAll, 'malaria negative') ||
+      hasAffirmative(textAll, 'blood film negative');
+
+    if (hasNegativeMalaria) {
+      overallStatus = 'REJECTED';
+      summarySentence = 'Malaria effectively excluded by negative parasitological rapid diagnostic test (RDT) / Giemsa blood film.';
+    } else if (hasConfirmedParasitemia) {
       overallStatus = 'DEFINITE';
       summarySentence = `Confirmed Malaria by WHO parasitological criteria (positive RDT/blood film). Artemisinin-based combination therapy (ACT) indicated.`;
     } else if (hasFever && (hasEndemicContext || hasConstitutionalSymptoms)) {
@@ -629,7 +653,17 @@ export const AcuteCholecystitisEvaluator: ClinicalCriteriaEvaluator = {
     let overallStatus: CriteriaEvaluation['overallStatus'] = 'REJECTED';
     let summarySentence = 'Insufficient criteria met for Acute Cholecystitis under Tokyo TG18 guidelines.';
 
-    if (hasRuqSigns && hasFever && hasConfirmedBiliaryImaging) {
+    const hasNegativeBiliaryImaging =
+      biliaryImaging.some((b) => /normal gallbladder|no gallstones|thin-walled|normal biliary/i.test(b.value)) ||
+      hasAffirmative(textAll, 'normal gallbladder') ||
+      hasAffirmative(textAll, 'no gallstones') ||
+      hasAffirmative(textAll, 'murphy sign negative') ||
+      hasAffirmative(textAll, 'negative murphy');
+
+    if (hasNegativeBiliaryImaging) {
+      overallStatus = 'REJECTED';
+      summarySentence = 'Acute cholecystitis excluded by normal transabdominal gallbladder sonography and negative Murphy sign.';
+    } else if (hasRuqSigns && hasFever && hasConfirmedBiliaryImaging) {
       overallStatus = 'DEFINITE';
       summarySentence = `Definite Acute Cholecystitis by Tokyo TG18 criteria (Local RUQ signs + Systemic inflammation + Imaging confirmation). Surgical consult for cholecystectomy indicated.`;
     } else if (hasRuqSigns && hasFever) {
@@ -735,7 +769,16 @@ export const UrinaryTractInfectionEvaluator: ClinicalCriteriaEvaluator = {
     let overallStatus: CriteriaEvaluation['overallStatus'] = 'REJECTED';
     let summarySentence = 'Insufficient criteria met for Urinary Tract Infection under EAU/IDSA guidelines.';
 
-    if (hasPyuriaOrNitrite && (hasLocalizingUtiSymptoms || hasSystemic)) {
+    const hasNegativeUrinalysis =
+      urineTests.some((u) => /negative|normal|nil|0-2 wbc|leukocytes negative|nitrites negative/i.test(u.value)) ||
+      hasAffirmative(textAll, 'urinalysis negative') ||
+      hasAffirmative(textAll, 'urine normal') ||
+      hasAffirmative(textAll, 'negative for nitrites');
+
+    if (hasNegativeUrinalysis) {
+      overallStatus = 'REJECTED';
+      summarySentence = 'Urinary tract infection excluded by normal clean-catch dipstick urinalysis and negative microscopy.';
+    } else if (hasPyuriaOrNitrite && (hasLocalizingUtiSymptoms || hasSystemic)) {
       overallStatus = 'DEFINITE';
       summarySentence = `Confirmed Urinary Tract Infection / Pyelonephritis by EAU criteria (pyuria/nitrites confirmed with clinical symptoms). Targeted antimicrobial treatment indicated.`;
     } else if (hasSystemic && hasAffirmative(textAll, 'abdominal pain')) {
@@ -1131,24 +1174,30 @@ export function evaluateCriteria(
   return evaluator.evaluate(context);
 }
 
-/**
- * Evaluates all registered accredited clinical guidelines and returns all
- * evaluations that are supported or possible (excluding flat REJECTED ones).
- */
-export function evaluateAllCriteria(context: {
+export interface EvaluatedCriteriaSuite {
+  active: CriteriaEvaluation[];
+  ruledOut: CriteriaEvaluation[];
+}
+
+export function evaluateCriteriaSuite(context: {
   presentation: IntakePresentationInput;
   observations: IntakeObservationInput[];
-}): CriteriaEvaluation[] {
-  const results: CriteriaEvaluation[] = [];
+}): EvaluatedCriteriaSuite {
+  const active: CriteriaEvaluation[] = [];
+  const ruledOut: CriteriaEvaluation[] = [];
 
   for (const evaluator of Object.values(CLINICAL_CRITERIA_REGISTRY)) {
     const evaluation = evaluator.evaluate(context);
     if (evaluation.overallStatus !== 'REJECTED') {
-      results.push(evaluation);
+      active.push(evaluation);
+    } else if (
+      /excluded|negative|normal|rules out/i.test(evaluation.summarySentence) &&
+      evaluation.inputsUsed.length > 0
+    ) {
+      ruledOut.push(evaluation);
     }
   }
 
-  // Rank by clinical certainty & acuity: DEFINITE > HIGH_PROBABILITY > POSSIBLE
   const rankWeight: Record<CriteriaEvaluation['overallStatus'], number> = {
     DEFINITE: 3,
     HIGH_PROBABILITY: 2,
@@ -1158,7 +1207,19 @@ export function evaluateAllCriteria(context: {
     REJECTED: -1,
   };
 
-  return results.sort((a, b) => (rankWeight[b.overallStatus] ?? 0) - (rankWeight[a.overallStatus] ?? 0));
+  active.sort((a, b) => (rankWeight[b.overallStatus] ?? 0) - (rankWeight[a.overallStatus] ?? 0));
+  return { active, ruledOut };
+}
+
+/**
+ * Evaluates all registered accredited clinical guidelines and returns all
+ * evaluations that are supported or possible (excluding flat REJECTED ones).
+ */
+export function evaluateAllCriteria(context: {
+  presentation: IntakePresentationInput;
+  observations: IntakeObservationInput[];
+}): CriteriaEvaluation[] {
+  return evaluateCriteriaSuite(context).active;
 }
 
 /**

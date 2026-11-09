@@ -12,10 +12,16 @@
 
 import { CandidateHypothesis, QualitativeUncertainty, InformationGap } from '../../../domain/hypothesis';
 import { ClinicalFinding } from '../../../domain/finding';
-import { CriteriaEvaluation, evaluateAllCriteria, hasAffirmative } from './criteria-engine';
+import { CriteriaEvaluation, evaluateCriteriaSuite, hasAffirmative } from './criteria-engine';
 import { IntakeObservationInput, IntakePresentationInput } from '../types/intake';
 
-interface GenerateHypothesesInput {
+export interface RuledOutDifferential {
+  title: string;
+  governingGuideline: string;
+  refutationReason: string;
+}
+
+export interface GenerateHypothesesInput {
   caseId: string;
   presentation: IntakePresentationInput;
   observations: IntakeObservationInput[];
@@ -23,8 +29,9 @@ interface GenerateHypothesesInput {
   findings: ClinicalFinding[];
 }
 
-interface GenerateHypothesesResult {
+export interface GenerateHypothesesResult {
   hypotheses: CandidateHypothesis[];
+  ruledOutDifferentials: RuledOutDifferential[];
   informationGaps: InformationGap[];
   uncertainty: QualitativeUncertainty;
 }
@@ -68,7 +75,13 @@ export function generateDifferentialHypotheses({
   };
 
   // ── Step 1: Run Accredited Clinical Guideline Evaluators ──────
-  const activeEvaluations = evaluateAllCriteria({ presentation, observations });
+  const suite = evaluateCriteriaSuite({ presentation, observations });
+  const activeEvaluations = suite.active;
+  const ruledOutDifferentials: RuledOutDifferential[] = suite.ruledOut.map((r) => ({
+    title: r.diagnosticLabel || r.criteriaName,
+    governingGuideline: r.governingGuideline,
+    refutationReason: r.summarySentence,
+  }));
 
   // If a pre-evaluated criteria was supplied and is not in list, merge it
   if (criteriaEval && criteriaEval.overallStatus !== 'REJECTED' && !activeEvaluations.some((e) => e.criteriaId === criteriaEval.criteriaId)) {
@@ -227,5 +240,5 @@ export function generateDifferentialHypotheses({
       : 'Differential hypotheses formulated across multiple diagnostic categories.',
   };
 
-  return { hypotheses, informationGaps, uncertainty };
+  return { hypotheses, ruledOutDifferentials, informationGaps, uncertainty };
 }

@@ -21,21 +21,41 @@ import {
   TrendingDown,
   Network,
   Printer,
+  Stethoscope,
+  RotateCcw,
+  Plus,
+  Filter,
+  Check,
 } from 'lucide-react';
 import { CandidateHypothesis } from '../../../domain/hypothesis';
+import { CanonicalFindingCategory } from '../../../domain/finding';
 import { NexusAssessmentPanel } from '../../../components/intelligence/NexusAssessmentPanel';
 import { computeHypothesisExplainability } from '../../../lib/intelligence/governance/explainability-engine';
 import { KnowledgeGraphDrawer } from '../../../components/clinical/KnowledgeGraphDrawer';
 import { exportCaseToPdf } from '../../cases/services/pdf-export-service';
 
 export const ReasoningTab: React.FC = () => {
-  const { activeCase, setActiveCaseSubTab, requestInvestigation, setActiveView } = useCase();
+  const {
+    activeCase,
+    setActiveCaseSubTab,
+    requestInvestigation,
+    setActiveView,
+    addBedsideFindingAndNarrowDifferential,
+    resetDifferentialToBaseline,
+  } = useCase();
   const { openEvidenceDrawer } = useDrawer();
   const { currentPersona } = usePersona();
   const [selectedHypothesisId, setSelectedHypothesisId] = useState<string>('hyp-1');
   const [showExplainability, setShowExplainability] = useState<boolean>(false);
   const [showKnowledgeGraph, setShowKnowledgeGraph] = useState<boolean>(false);
   const [orderFeedback, setOrderFeedback] = useState<string | null>(null);
+
+  // Clinician Differential Refinement Console state
+  type BedsideCategory = 'EXAMINATION' | 'IMAGING' | 'LABORATORY' | 'SIGN';
+  const [customFindingText, setCustomFindingText] = useState('');
+  const [customCategory, setCustomCategory] = useState<BedsideCategory>('EXAMINATION');
+  const [isSubmittingFinding, setIsSubmittingFinding] = useState(false);
+  const [refinementNotice, setRefinementNotice] = useState<string | null>(null);
 
   const { hypotheses = [], findings = [], uncertainty = {
     overallState: 'UNCERTAIN',
@@ -46,8 +66,84 @@ export const ReasoningTab: React.FC = () => {
     modelApplicability: 'STANDARD',
     modelApplicabilityReason: 'Standard clinical models active.',
     primaryReason: 'Initial intake phase.'
-  }, informationGaps = [] } = activeCase || {};
+  }, informationGaps = [], ruledOutDifferentials = [] } = activeCase || {};
   const activeHypothesis = hypotheses.find((h) => h.id === selectedHypothesisId) || hypotheses[0] || null;
+
+  const handleAddBedsideFinding = (findingText: string, category: BedsideCategory) => {
+    if (!findingText.trim()) return;
+    setIsSubmittingFinding(true);
+    try {
+      addBedsideFindingAndNarrowDifferential(findingText.trim(), category);
+      setRefinementNotice(`Bedside finding recorded: "${findingText.trim()}". Guideline criteria re-evaluated.`);
+      setCustomFindingText('');
+      setTimeout(() => setRefinementNotice(null), 5000);
+    } finally {
+      setIsSubmittingFinding(false);
+    }
+  };
+
+  const handleResetBaseline = () => {
+    resetDifferentialToBaseline();
+    setRefinementNotice('Differential hypotheses reset to initial intake presentation.');
+    setTimeout(() => setRefinementNotice(null), 5000);
+  };
+
+  const BEDSIDE_PRESETS: Array<{ label: string; text: string; category: BedsideCategory; intent: 'confirm' | 'rule_out' }> = [
+    {
+      label: '+ US: 9mm Inflamed Appendix (Thick Wall)',
+      text: 'Ultrasound abdomen: Dilated non-compressible appendix 9mm with mural thickening and periappendiceal fat stranding',
+      category: 'IMAGING',
+      intent: 'confirm',
+    },
+    {
+      label: '- US: Appendix Normal Caliber <6mm',
+      text: 'Ultrasound abdomen: Normal appendix visualized measuring 4.5mm, compressible, no fluid collection or periappendiceal inflammation',
+      category: 'IMAGING',
+      intent: 'rule_out',
+    },
+    {
+      label: '- Malaria RDT: Negative (No Parasites)',
+      text: 'Rapid Diagnostic Test (RDT) for Malaria: Negative for P. falciparum and pan-Plasmodium antigens. Blood smear confirms no malaria parasites seen.',
+      category: 'LABORATORY',
+      intent: 'rule_out',
+    },
+    {
+      label: '+ Malaria RDT: Positive for P. falciparum',
+      text: 'Rapid Diagnostic Test (RDT) for Malaria: POSITIVE for Plasmodium falciparum histidine-rich protein 2 (HRP2).',
+      category: 'LABORATORY',
+      intent: 'confirm',
+    },
+    {
+      label: '+ McBurney Tenderness & Guarding',
+      text: 'Physical exam: Marked tenderness at McBurney point with localized involuntary guarding and positive Rovsing sign.',
+      category: 'EXAMINATION',
+      intent: 'confirm',
+    },
+    {
+      label: '- Abdomen Soft, Non-Tender, No Guarding',
+      text: 'Physical exam: Abdomen soft, non-tender to deep palpation in all quadrants, active bowel sounds, no guarding or rebound tenderness.',
+      category: 'EXAMINATION',
+      intent: 'rule_out',
+    },
+    {
+      label: '- Urinalysis: Normal / Nitrite & Leuk Neg',
+      text: 'Urinalysis dipstick: Negative for nitrites, leukocyte esterase, protein, and blood. Microscopy shows <2 WBC/hpf.',
+      category: 'LABORATORY',
+      intent: 'rule_out',
+    },
+    {
+      label: '+ Urinalysis: Positive Leukocytes & Nitrites',
+      text: 'Urinalysis dipstick: Positive for leukocyte esterase (3+) and nitrites. Microscopy reveals >50 WBC/hpf and bacteriuria.',
+      category: 'LABORATORY',
+      intent: 'confirm',
+    },
+    {
+      label: '- US: Normal Gallbladder & Bile Ducts',
+      text: 'Ultrasound abdomen: Gallbladder thin-walled, no cholelithiasis, no pericholecystic fluid, common bile duct normal caliber (4mm).',
+      category: 'IMAGING',
+      intent: 'rule_out',
+    },
+  ];
 
   const explainability = useMemo(() => {
     if (!activeHypothesis) return null;
@@ -107,6 +203,209 @@ export const ReasoningTab: React.FC = () => {
       {/* Phase 6F: Nexus Assessment & Adjudication Panel */}
       <NexusAssessmentPanel />
 
+      {/* Clinician Differential Refinement Console · Interactive Hypothesis Narrowing */}
+      <section
+        style={{
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--accent-subtle)',
+          borderRadius: '8px',
+          padding: '18px 20px',
+          boxShadow: 'var(--shadow-sm)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+              <span style={{ display: 'inline-flex', padding: '6px', background: 'var(--accent-subtle)', borderRadius: '6px', color: 'var(--accent-primary)' }}>
+                <Stethoscope size={18} />
+              </span>
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Clinician Differential Refinement Console
+              </h3>
+              <span className="badge badge-nexus" style={{ fontSize: '10px' }}>
+                Interactive Refinement · No Black Box
+              </span>
+            </div>
+            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', maxWidth: '780px', lineHeight: 1.4 }}>
+              Provide bedside exam findings, point-of-care ultrasound observations, or rapid lab results to dynamically narrow candidate hypotheses. The criteria suite re-evaluates in real-time, elevating confirmed conditions and formally refuting ruled-out diagnoses with explicit counter-evidence.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 600,
+                padding: '4px 8px',
+                borderRadius: '4px',
+                background: 'var(--success-subtle)',
+                color: 'var(--status-success)',
+                border: '1px solid var(--success-border)',
+              }}
+            >
+              ✓ {hypotheses.length} Active Candidates
+            </span>
+            {ruledOutDifferentials.length > 0 && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  padding: '4px 8px',
+                  borderRadius: '4px',
+                  background: 'var(--danger-subtle)',
+                  color: 'var(--status-danger)',
+                  border: '1px solid var(--danger-border)',
+                }}
+              >
+                ✕ {ruledOutDifferentials.length} Ruled Out
+              </span>
+            )}
+            <button
+              onClick={handleResetBaseline}
+              className="btn btn-xs"
+              style={{
+                border: '1px solid var(--border-medium)',
+                background: 'var(--bg-subtle)',
+                color: 'var(--text-secondary)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '11px',
+              }}
+              title="Reset bedside observations and restore initial differential hypotheses"
+            >
+              <RotateCcw size={12} /> Reset to Baseline
+            </button>
+          </div>
+        </div>
+
+        {/* Refinement Notice Alert */}
+        {refinementNotice && (
+          <div
+            style={{
+              background: 'var(--accent-subtle)',
+              border: '1px solid var(--accent-primary)',
+              borderRadius: '6px',
+              padding: '8px 12px',
+              fontSize: '12px',
+              color: 'var(--accent-primary)',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              marginBottom: '12px',
+            }}
+          >
+            <Check size={14} /> {refinementNotice}
+          </div>
+        )}
+
+        {/* Quick Bedside Refinement Action Chips */}
+        <div style={{ marginBottom: '14px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.04em', marginBottom: '8px' }}>
+            Quick Bedside Findings & Test Results (Click to Apply & Re-Evaluate):
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {BEDSIDE_PRESETS.map((preset, idx) => {
+              const isConfirm = preset.intent === 'confirm';
+              return (
+                <button
+                  key={idx}
+                  onClick={() => handleAddBedsideFinding(preset.text, preset.category)}
+                  disabled={isSubmittingFinding}
+                  style={{
+                    background: isConfirm ? 'var(--success-subtle)' : 'var(--danger-subtle)',
+                    color: isConfirm ? 'var(--status-success)' : 'var(--status-danger)',
+                    border: `1px solid ${isConfirm ? 'var(--success-border)' : 'var(--danger-border)'}`,
+                    borderRadius: '20px',
+                    padding: '4px 10px',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    transition: 'all 0.12s ease',
+                    whiteSpace: 'nowrap',
+                  }}
+                  title={preset.text}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Custom Bedside Finding Free-Text Input Row */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleAddBedsideFinding(customFindingText, customCategory);
+          }}
+          style={{
+            display: 'flex',
+            gap: '8px',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: '6px',
+            padding: '10px 12px',
+          }}
+        >
+          <div style={{ flex: '1 1 280px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <input
+              type="text"
+              value={customFindingText}
+              onChange={(e) => setCustomFindingText(e.target.value)}
+              placeholder="Enter custom bedside observation, POCUS note, or lab finding (e.g. 'Normal biliary tree on ultrasound', 'Malaria smear negative')..."
+              style={{
+                width: '100%',
+                padding: '7px 10px',
+                fontSize: '12px',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-medium)',
+                borderRadius: '4px',
+                color: 'var(--text-primary)',
+                outline: 'none',
+              }}
+            />
+          </div>
+
+          <select
+            value={customCategory}
+            onChange={(e) => setCustomCategory(e.target.value as BedsideCategory)}
+            style={{
+              padding: '7px 10px',
+              fontSize: '12px',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-medium)',
+              borderRadius: '4px',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+            }}
+          >
+            <option value="EXAMINATION">Physical Exam</option>
+            <option value="IMAGING">Imaging / Ultrasound</option>
+            <option value="LABORATORY">Laboratory / Rapid Test</option>
+            <option value="SIGN">Clinical Sign</option>
+          </select>
+
+          <button
+            type="submit"
+            disabled={!customFindingText.trim() || isSubmittingFinding}
+            className="btn btn-sm btn-primary"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Plus size={14} /> Submit Finding & Narrow Differential
+          </button>
+        </form>
+      </section>
+
       {/* Candidate Hypotheses Cards Grid */}
       {hypotheses.length === 0 ? (
         <div
@@ -136,7 +435,7 @@ export const ReasoningTab: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
           {hypotheses.map((hyp, index) => {
             const isSelected = activeHypothesis ? hyp.id === activeHypothesis.id : false;
             const statusBg =
@@ -146,6 +445,15 @@ export const ReasoningTab: React.FC = () => {
             const statusBorder =
               hyp.status === 'Supported' ? 'var(--success-border)' : hyp.status === 'Uncertain' ? 'var(--warning-border)' : 'var(--danger-border)';
 
+            let guidelineBadge = 'Accredited Guideline';
+            if (hyp.statusDetail.includes('WSES')) guidelineBadge = 'WSES Jerusalem Guidelines 2020';
+            else if (hyp.statusDetail.includes('WHO Malaria')) guidelineBadge = 'WHO Malaria Guidelines 2023';
+            else if (hyp.statusDetail.includes('NICE')) guidelineBadge = 'NICE CG84 Guidelines';
+            else if (hyp.statusDetail.includes('Tokyo')) guidelineBadge = 'Tokyo Guidelines TG18';
+            else if (hyp.statusDetail.includes('EAU') || hyp.statusDetail.includes('IDSA')) guidelineBadge = 'EAU/IDSA Guidelines 2024';
+            else if (hyp.statusDetail.includes('Sepsis-3')) guidelineBadge = 'Sepsis-3 Consensus';
+            else if (hyp.statusDetail.includes('ATS')) guidelineBadge = 'IDSA/ATS CAP Guidelines';
+
             return (
               <div
                 key={hyp.id}
@@ -153,12 +461,13 @@ export const ReasoningTab: React.FC = () => {
                 style={{
                   background: isSelected ? 'var(--bg-surface)' : 'var(--bg-subtle)',
                   border: `2px solid ${isSelected ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   padding: '16px',
                   cursor: 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
+                  gap: '10px',
                   transition: 'all 0.15s ease',
                   boxShadow: isSelected ? 'var(--shadow-md)' : 'none',
                 }}
@@ -183,12 +492,70 @@ export const ReasoningTab: React.FC = () => {
                     </span>
                   </div>
 
-                  <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px', lineHeight: 1.3 }}>
+                  <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px', lineHeight: 1.3 }}>
                     {hyp.title}
                   </h3>
-                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4, marginBottom: '12px' }}>
-                    {hyp.statusDetail}
-                  </p>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '8px' }}>
+                    <BookOpen size={12} style={{ color: 'var(--accent-primary)' }} />
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontFamily: 'var(--font-mono)',
+                        color: 'var(--accent-primary)',
+                        background: 'var(--accent-subtle)',
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {guidelineBadge}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: '4px',
+                      padding: '8px 10px',
+                      marginBottom: '8px',
+                    }}
+                  >
+                    <div style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.04em', marginBottom: '3px' }}>
+                      Grounding Rationale:
+                    </div>
+                    <p style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4, margin: 0 }}>
+                      {hyp.nexusAssessment || hyp.statusDetail}
+                    </p>
+                  </div>
+
+                  {hyp.supportingFindingIds.length > 0 && (
+                    <div style={{ marginBottom: '6px' }}>
+                      <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '4px' }}>
+                        Verified Supporting Findings ({hyp.supportingFindingIds.length}):
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                        {hyp.supportingFindingIds.slice(0, 3).map((fndId) => (
+                          <span
+                            key={fndId}
+                            style={{
+                              fontSize: '10px',
+                              background: 'var(--success-subtle)',
+                              color: 'var(--status-success)',
+                              border: '1px solid var(--success-border)',
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              whiteSpace: 'nowrap',
+                            }}
+                            title={getFindingLabel(fndId)}
+                          >
+                            ✓ {getFindingLabel(fndId).slice(0, 26)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div
@@ -196,19 +563,127 @@ export const ReasoningTab: React.FC = () => {
                     borderTop: '1px solid var(--border-subtle)',
                     paddingTop: '8px',
                     display: 'flex',
+                    alignItems: 'center',
                     justifyContent: 'space-between',
                     fontSize: '11px',
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  <span>âœ“ {hyp.supportingFindingIds.length} sup</span>
+                  <span>✓ {hyp.supportingFindingIds.length} sup</span>
                   <span>! {hyp.contradictingFindingIds.length} con</span>
-                  <span>? {hyp.informationGapIds.length} gap</span>
+                  <span style={{ color: hyp.informationGapIds.length > 0 ? 'var(--status-warning)' : 'inherit' }}>
+                    ? {hyp.informationGapIds.length} gap{hyp.informationGapIds.length !== 1 ? 's' : ''}
+                  </span>
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {/* Ruled Out / Refuted Candidate Differentials Section */}
+      {ruledOutDifferentials.length > 0 && (
+        <section
+          style={{
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--danger-border)',
+            borderRadius: '8px',
+            padding: '18px 20px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ display: 'inline-flex', padding: '4px', background: 'var(--danger-subtle)', borderRadius: '4px', color: 'var(--status-danger)' }}>
+                  <XCircle size={16} />
+                </span>
+                <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--status-danger)' }}>
+                  Ruled Out / Refuted Differentials ({ruledOutDifferentials.length})
+                </h3>
+              </div>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                Candidate diagnoses formally eliminated based on verified negative diagnostic investigations and guideline-stipulated counter-evidence.
+              </p>
+            </div>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                background: 'var(--danger-subtle)',
+                color: 'var(--status-danger)',
+                border: '1px solid var(--danger-border)',
+                padding: '3px 8px',
+                borderRadius: '4px',
+                textTransform: 'uppercase',
+              }}
+            >
+              Excluded by Counter-Evidence
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
+            {ruledOutDifferentials.map((item, idx) => (
+              <div
+                key={idx}
+                style={{
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '6px',
+                  padding: '14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <span
+                      style={{
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        textDecoration: 'line-through',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      {item.title}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        background: 'var(--danger-subtle)',
+                        color: 'var(--status-danger)',
+                        border: '1px solid var(--danger-border)',
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      RULED OUT
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>Refutation Reason: </strong>
+                    {item.refutationReason}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    borderTop: '1px solid var(--border-subtle)',
+                    paddingTop: '6px',
+                    fontSize: '10px',
+                    fontFamily: 'var(--font-mono)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  Governing Guideline: {item.governingGuideline}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Selected Hypothesis In-Depth Clinical Decomposition */}

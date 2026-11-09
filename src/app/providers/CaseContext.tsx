@@ -33,6 +33,8 @@ import {
 } from '../../domain/workflow';
 import { runNexusAnalysis, AnalysisStageInfo } from '../../lib/intelligence/reasoning-orchestrator';
 import { testProvider, getDefaultReasoningProvider } from '../../lib/intelligence/reasoning-provider';
+import { generateDifferentialHypotheses } from '../../features/cases/services/differential-generator';
+import { IntakeObservationInput } from '../../features/cases/types/intake';
 import { getCaseDetail } from '../../features/cases/api/getCaseDetail';
 import { deleteCase as deleteCaseApi } from '../../features/cases/api/deleteCase';
 import { deleteInvestigation as deleteInvestigationApi } from '../../features/investigations/api/deleteInvestigation';
@@ -91,6 +93,11 @@ interface CaseContextType {
   // Findings & Investigations
   updateFindingStatus: (findingId: string, status: VerificationStatus, reason?: string, note?: string) => void;
   adjudicateHypothesis: (hypothesisId: string, action: 'ACCEPT' | 'REJECT', reason?: string) => void;
+  addBedsideFindingAndNarrowDifferential: (
+    findingText: string,
+    category?: 'EXAMINATION' | 'SIGN' | 'LABORATORY' | 'IMAGING'
+  ) => Promise<{ confirmedCount: number; ruledOutCount: number; message: string }>;
+  resetDifferentialToBaseline: () => void;
   requestInvestigation: (
     testName: string,
     category: 'Laboratory' | 'Imaging' | 'Cardiovascular' | 'Microbiology',
@@ -1070,6 +1077,196 @@ export const CaseProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [activeUserDisplayName, activeUserId]);
 
+  // ── Clinician Differential Refinement (Interactive Narrowing) ───────────
+  const addBedsideFindingAndNarrowDifferential = useCallback(async (
+    findingText: string,
+    category: 'EXAMINATION' | 'SIGN' | 'LABORATORY' | 'IMAGING' = 'EXAMINATION'
+  ): Promise<{ confirmedCount: number; ruledOutCount: number; message: string }> => {
+    let confirmedCount = 0;
+    let ruledOutCount = 0;
+    let message = '';
+
+    setActiveCase((prev) => {
+      const newFindingId = `fnd-bedside-${Date.now()}`;
+      const newFinding: ClinicalFinding = {
+        id: newFindingId,
+        caseId: prev.overview.id,
+        label: findingText,
+        description: findingText,
+        category: category,
+        provenance: {
+          provenanceType: 'HUMAN_ENTERED',
+          recordedBy: activeUserDisplayName || 'Attending Clinician',
+          recordedAt: new Date().toISOString(),
+          verificationStatus: 'Verified',
+          sourceContext: 'Bedside Clinician Examination / Differential Refinement',
+        },
+        status: 'VERIFIED',
+        createdAt: new Date().toISOString(),
+      };
+
+      const updatedFindings = [...prev.findings, newFinding];
+
+      // Build observation proxy including all findings & vitals
+      const observationsProxy: IntakeObservationInput[] = [
+        ...prev.vitalSigns.map((v, i) => ({
+          id: `obs-vital-${i}`,
+          display: v.parameter,
+          value: v.value,
+          code: v.parameter.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          category: 'vital-signs' as const,
+          unit: v.unit || '',
+          referenceRange: '',
+          observedAt: v.recordedAt || new Date().toISOString(),
+          source: v.sourceDevice || 'Bedside Monitor',
+          provenanceType: 'HUMAN_ENTERED' as const,
+          verificationStatus: 'VERIFIED' as const,
+          actorName: v.recordedBy || 'Nurse',
+        })),
+        ...updatedFindings.map((f) => ({
+          id: f.id,
+          display: f.label,
+          value: f.description || f.label,
+          code: f.id,
+          category: (f.category.toLowerCase().includes('lab') ? 'laboratory'
+            : f.category.toLowerCase().includes('vital') ? 'vital-signs'
+            : f.category.toLowerCase().includes('imag') ? 'imaging'
+            : 'exam') as any,
+          unit: '',
+          referenceRange: '',
+          observedAt: f.createdAt || new Date().toISOString(),
+          source: 'Clinician Examination',
+          provenanceType: 'HUMAN_ENTERED' as const,
+          verificationStatus: 'VERIFIED' as const,
+          actorName: f.provenance.recordedBy || activeUserDisplayName || 'Attending Clinician',
+        })),
+      ];
+
+      // Re-evaluate through the accredited criteria engine
+      const diffResult = generateDifferentialHypotheses({
+        caseId: prev.overview.id,
+        presentation: {
+          title: prev.chiefComplaint,
+          historyOfPresentIllness: `${prev.historyOfPresentIllness}\nBedside update: ${findingText}`,
+          pastMedicalHistory: prev.pastMedicalHistory.join('; '),
+          physicalExamNotes: `${updatedFindings.filter((f) => f.category === 'EXAMINATION' || f.category === 'SIGN').map((f) => f.label).join('. ')}. Bedside update: ${findingText}`,
+        },
+        observations: observationsProxy,
+        criteriaEval: null,
+        findings: updatedFindings,
+      });
+
+      confirmedCount = diffResult.hypotheses.filter((h) => h.status === 'Supported').length;
+      ruledOutCount = diffResult.ruledOutDifferentials ? diffResult.ruledOutDifferentials.length : 0;
+      message = `Differential refined: ${diffResult.hypotheses.length} candidate(s) remaining, ${ruledOutCount} ruled out.`;
+
+      const auditEvent: TimelineEvent = {
+        id: `evt-${Date.now()}`,
+        time: 'Just now',
+        actor: 'CLINICIAN',
+        actorName: activeUserDisplayName || 'Attending Clinician',
+        eventType: 'UPDATED',
+        title: `Differential Refined: "${findingText}"`,
+        description: `Clinician supplied further bedside information. Re-evaluated against accredited guidelines: ${diffResult.hypotheses.length} candidate(s) remaining, ${ruledOutCount} ruled out.`,
+        isNexusSimulated: false,
+      };
+
+      const updatedCase: FullSyntheticCase = {
+        ...prev,
+        findings: updatedFindings,
+        hypotheses: diffResult.hypotheses,
+        ruledOutDifferentials: diffResult.ruledOutDifferentials || [],
+        uncertainty: diffResult.uncertainty,
+        informationGaps: diffResult.informationGaps,
+        timeline: [auditEvent, ...prev.timeline],
+      };
+
+      savePersistedCase(updatedCase);
+      MOCK_FULL_CASES_REGISTRY[updatedCase.overview.id] = updatedCase;
+      return updatedCase;
+    });
+
+    return { confirmedCount, ruledOutCount, message };
+  }, [activeUserDisplayName, activeUserId]);
+
+  const resetDifferentialToBaseline = useCallback(() => {
+    setActiveCase((prev) => {
+      const baselineFindings = prev.findings.filter((f) => !f.id.startsWith('fnd-bedside-'));
+
+      const observationsProxy: IntakeObservationInput[] = [
+        ...prev.vitalSigns.map((v, i) => ({
+          id: `obs-vital-${i}`,
+          display: v.parameter,
+          value: v.value,
+          code: v.parameter.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          category: 'vital-signs' as const,
+          unit: v.unit || '',
+          referenceRange: '',
+          observedAt: v.recordedAt || new Date().toISOString(),
+          source: v.sourceDevice || 'Bedside Monitor',
+          provenanceType: 'HUMAN_ENTERED' as const,
+          verificationStatus: 'VERIFIED' as const,
+          actorName: v.recordedBy || 'Nurse',
+        })),
+        ...baselineFindings.map((f) => ({
+          id: f.id,
+          display: f.label,
+          value: f.description || f.label,
+          code: f.id,
+          category: (f.category.toLowerCase().includes('lab') ? 'laboratory'
+            : f.category.toLowerCase().includes('vital') ? 'vital-signs'
+            : f.category.toLowerCase().includes('imag') ? 'imaging'
+            : 'exam') as any,
+          unit: '',
+          referenceRange: '',
+          observedAt: f.createdAt || new Date().toISOString(),
+          source: 'Clinician Examination',
+          provenanceType: 'HUMAN_ENTERED' as const,
+          verificationStatus: 'VERIFIED' as const,
+          actorName: f.provenance.recordedBy || activeUserDisplayName || 'Attending Clinician',
+        })),
+      ];
+
+      const diffResult = generateDifferentialHypotheses({
+        caseId: prev.overview.id,
+        presentation: {
+          title: prev.chiefComplaint,
+          historyOfPresentIllness: prev.historyOfPresentIllness,
+          pastMedicalHistory: prev.pastMedicalHistory.join('; '),
+          physicalExamNotes: baselineFindings.filter((f) => f.category === 'EXAMINATION' || f.category === 'SIGN').map((f) => f.label).join('. '),
+        },
+        observations: observationsProxy,
+        criteriaEval: null,
+        findings: baselineFindings,
+      });
+
+      const auditEvent: TimelineEvent = {
+        id: `evt-${Date.now()}`,
+        time: 'Just now',
+        actor: 'CLINICIAN',
+        actorName: activeUserDisplayName || 'Attending Clinician',
+        eventType: 'UPDATED',
+        title: 'Differential Reset to Baseline Presentation',
+        description: 'Clinician reset bedside additions to restore the baseline initial differential hypotheses.',
+        isNexusSimulated: false,
+      };
+
+      const updatedCase: FullSyntheticCase = {
+        ...prev,
+        findings: baselineFindings,
+        hypotheses: diffResult.hypotheses,
+        ruledOutDifferentials: diffResult.ruledOutDifferentials || [],
+        uncertainty: diffResult.uncertainty,
+        informationGaps: diffResult.informationGaps,
+        timeline: [auditEvent, ...prev.timeline],
+      };
+
+      savePersistedCase(updatedCase);
+      MOCK_FULL_CASES_REGISTRY[updatedCase.overview.id] = updatedCase;
+      return updatedCase;
+    });
+  }, [activeUserDisplayName, activeUserId]);
+
   // ── Phase 6F: Run Nexus Analysis ─────────────────────────
   const handleRunNexusAnalysis = useCallback(async () => {
     setIsRunningAnalysis(true);
@@ -1846,6 +2043,8 @@ export const CaseProvider: React.FC<{ children: React.ReactNode }> = ({ children
         deleteCase: handleDeleteCase,
         updateFindingStatus,
         adjudicateHypothesis,
+        addBedsideFindingAndNarrowDifferential,
+        resetDifferentialToBaseline,
         requestInvestigation,
         recordInvestigationResult,
         deleteInvestigation: handleDeleteInvestigation,
