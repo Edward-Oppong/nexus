@@ -101,7 +101,7 @@ export const CaseSignalsPanel: React.FC = () => {
               {(firstSafety.category ?? 'SAFETY').toUpperCase()} ALERT
             </div>
             <div style={{ fontSize: '11px', marginTop: '2px', lineHeight: 1.35, opacity: 0.9 }}>
-              {firstSafety.details.slice(0, 70)}...
+              {(firstSafety.details || firstSafety.title || '').slice(0, 70)}...
             </div>
             <div
               style={{

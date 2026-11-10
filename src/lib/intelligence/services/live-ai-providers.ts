@@ -29,11 +29,15 @@ export function groundLlmResponse(
       `Clinical evaluation synthesized from ${input.verifiedFindings.length} verified bedside observations.`
   );
 
+  const VALID_STATUSES = new Set(['Supported', 'Uncertain', 'Contradicted']);
+
   const hypotheses = Array.isArray(parsed.hypotheses)
     ? parsed.hypotheses
         .filter((h: any) => h && (h.label || h.title))
         .map((h: any) => ({
           label: String(h.label || h.title || 'Candidate Differential'),
+          // Sanitize status: LLMs may return custom strings; map to canonical three-way qualitative state
+          status: (VALID_STATUSES.has(h.status) ? h.status : 'Uncertain') as 'Supported' | 'Uncertain' | 'Contradicted',
           rationale: String(h.rationale || h.clinicalRationale || 'Derived from patient clinical presentation.'),
           supportingFindingIds: Array.isArray(h.supportingFindingIds)
             ? h.supportingFindingIds.filter((id: string) => allAllowedIds.has(id))

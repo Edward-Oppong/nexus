@@ -67,3 +67,61 @@ export interface CaseOverview {
   gapsCount: number;
   hypothesesCount: number;
 }
+
+// ----------------------------------------------------------
+// Lightweight ClinicalCase — used by scripts, walkthrough,
+// and interoperability (FHIR export). Not the full
+// FullSyntheticCase used by CaseContext.
+// ----------------------------------------------------------
+export interface ClinicalCase {
+  overview: {
+    id: string;
+    title: string;
+    chiefComplaint: string;
+    priority: string;
+    status: string;
+    assignedClinician: string;
+    createdAt: string;
+    updatedAt: string;
+    patient: {
+      syntheticIdentifier: string;
+      encounterNumber: string;
+      age: number;
+      gender: string;
+      allergies: Array<{ allergen: string; severity: string; reaction: string }>;
+      medications: Array<{ name: string; dose?: string; dosage?: string; frequency?: string; route?: string }>;
+    };
+  };
+  chiefComplaint: string;
+  historyOfPresentIllness: string;
+  findings: import('./finding').ClinicalFinding[];
+  hypotheses: Array<{
+    id: string;
+    title: string;
+    status: string;
+    statusDetail?: string;
+    supportingFindingIds: string[];
+    contradictingFindingIds: string[];
+    informationGapIds: string[];
+    clinicalReviewStatus?: 'Pending Review' | 'Accepted' | 'Rejected';
+    rationale?: string;
+  }>;
+  investigations: Array<{
+    id: string;
+    testName: string;
+    priority: string;
+    status: string;
+    rationale: string;
+    result?: string;
+  }>;
+  safetyIssues: Array<{ id: string; description: string; severity: string }>;
+  informationGaps: Array<{ id: string; testName: string; priority: string; whyItMatters: string }>;
+  uncertainty: {
+    overallState: string;
+    primaryReason: string;
+    dataCompleteness?: string;
+    evidenceConsistency?: string;
+  };
+  timeline: Array<{ event: string; timestamp: string }>;
+  vitalSigns: Array<{ parameter: string; value: string; unit: string; timestamp: string }>;
+}

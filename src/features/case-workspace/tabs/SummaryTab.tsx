@@ -52,44 +52,50 @@ export const SummaryTab: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {hypotheses.map((h, idx) => (
-              <div
-                key={h.id}
-                onClick={() => setActiveCaseSubTab('reasoning')}
-                style={{
-                  padding: '10px 12px',
-                  background: 'var(--bg-subtle)',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-subtle)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  fontSize: '12px',
-                  transition: 'background 0.15s ease',
-                }}
-              >
-                <div>
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{idx + 1}. {h.title}</span>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{h.statusDetail}</div>
-                </div>
-                <span
+            {hypotheses.length === 0 ? (
+              <div style={{ padding: '14px', background: 'var(--bg-subtle)', borderRadius: '6px', border: '1px dashed var(--border-medium)', textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)' }}>
+                No candidate differential diagnoses generated yet. Run Nexus Analysis in the Reasoning tab.
+              </div>
+            ) : (
+              hypotheses.map((h, idx) => (
+                <div
+                  key={h.id}
+                  onClick={() => setActiveCaseSubTab('reasoning')}
                   style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                    color: h.status === 'Supported' ? 'var(--status-success)' : h.status === 'Uncertain' ? 'var(--status-warning)' : 'var(--status-danger)',
-                    background: h.status === 'Supported' ? 'var(--success-subtle)' : h.status === 'Uncertain' ? 'var(--warning-subtle)' : 'var(--danger-subtle)',
-                    border: `1px solid ${h.status === 'Supported' ? 'var(--success-border)' : h.status === 'Uncertain' ? 'var(--warning-border)' : 'var(--danger-border)'}`,
-                    padding: '2px 7px',
-                    borderRadius: '4px',
+                    padding: '10px 12px',
+                    background: 'var(--bg-subtle)',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-subtle)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    fontSize: '12px',
+                    transition: 'background 0.15s ease',
                   }}
                 >
-                  {h.status}
-                </span>
-              </div>
-            ))}
+                  <div>
+                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{idx + 1}. {h.title}</span>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{h.statusDetail}</div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                      color: h.status === 'Supported' ? 'var(--status-success)' : h.status === 'Uncertain' ? 'var(--status-warning)' : 'var(--status-danger)',
+                      background: h.status === 'Supported' ? 'var(--success-subtle)' : h.status === 'Uncertain' ? 'var(--warning-subtle)' : 'var(--danger-subtle)',
+                      border: `1px solid ${h.status === 'Supported' ? 'var(--success-border)' : h.status === 'Uncertain' ? 'var(--warning-border)' : 'var(--danger-border)'}`,
+                      padding: '2px 7px',
+                      borderRadius: '4px',
+                    }}
+                  >
+                    {h.status}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -115,26 +121,32 @@ export const SummaryTab: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {informationGaps.map((gap) => (
-              <div
-                key={gap.id}
-                style={{
-                  padding: '10px 12px',
-                  background: 'var(--warning-subtle)',
-                  border: '1px solid var(--warning-border)',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <strong style={{ color: 'var(--text-primary)' }}>{gap.testName}</strong>
-                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--status-warning)', textTransform: 'uppercase' }}>{gap.priority}</span>
-                </div>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '11px', marginTop: '4px', lineHeight: 1.4 }}>
-                  {gap.whyItMatters}
-                </p>
+            {informationGaps.length === 0 && safetyIssues.length === 0 ? (
+              <div style={{ padding: '14px', background: 'var(--bg-subtle)', borderRadius: '6px', border: '1px dashed var(--border-medium)', textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)' }}>
+                No active information gaps or safety issues identified for this case.
               </div>
-            ))}
+            ) : (
+              informationGaps.map((gap) => (
+                <div
+                  key={gap.id}
+                  style={{
+                    padding: '10px 12px',
+                    background: 'var(--warning-subtle)',
+                    border: '1px solid var(--warning-border)',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>{gap.testName}</strong>
+                    <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--status-warning)', textTransform: 'uppercase' }}>{gap.priority}</span>
+                  </div>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '11px', marginTop: '4px', lineHeight: 1.4 }}>
+                    {gap.whyItMatters}
+                  </p>
+                </div>
+              ))
+            )}
 
             {safetyIssues.length > 0 && (
               <div

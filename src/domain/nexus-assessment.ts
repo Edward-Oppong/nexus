@@ -166,6 +166,8 @@ export interface RawReasoningOutput {
   summary: string;
   hypotheses: Array<{
     label: string;
+    /** Qualitative evaluation state derived from guideline criteria matching. No numeric scores. Optional on raw input, defaulted by normalizer. */
+    status?: 'Supported' | 'Uncertain' | 'Contradicted';
     rationale: string;
     supportingFindingIds: string[];
     contradictingFindingIds: string[];

@@ -58,12 +58,12 @@ export const ReasoningTab: React.FC = () => {
   const [refinementNotice, setRefinementNotice] = useState<string | null>(null);
 
   const { hypotheses = [], findings = [], uncertainty = {
-    overallState: 'UNCERTAIN',
-    dataCompleteness: 'PENDING',
+    overallState: 'REQUIRES REVIEW',
+    dataCompleteness: 'Moderate',
     dataCompletenessReason: 'Initial data assessment pending.',
-    evidenceConsistency: 'PENDING',
+    evidenceConsistency: 'Moderate',
     evidenceConsistencyReason: 'Evaluating clinical presentations.',
-    modelApplicability: 'STANDARD',
+    modelApplicability: 'High',
     modelApplicabilityReason: 'Standard clinical models active.',
     primaryReason: 'Initial intake phase.'
   }, informationGaps = [], ruledOutDifferentials = [] } = activeCase || {};

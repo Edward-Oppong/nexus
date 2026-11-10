@@ -1349,6 +1349,7 @@ export class AutonomousClinicalProvider implements ReasoningProvider {
       summary: summaryParts.join(' '),
       hypotheses: topHypotheses.map((h) => ({
         label: h.label,
+        status: h.status,
         rationale: h.rationale,
         supportingFindingIds: h.supportingFindingIds,
         contradictingFindingIds: h.contradictingFindingIds,
@@ -1453,10 +1454,13 @@ export class MistralInstructProvider implements ReasoningProvider {
       }
 
       // Ground: filter IDs to only those that actually exist in the case context
+      const VALID_STATUSES = new Set(['Supported', 'Uncertain', 'Contradicted']);
       const groundedHypotheses = parsed.hypotheses
         .filter((h: any) => h.label && h.rationale)
         .map((h: any) => ({
           label: String(h.label || 'Candidate Diagnosis'),
+          // Sanitize status: only allow the three canonical qualitative states; default to 'Uncertain'
+          status: (VALID_STATUSES.has(h.status) ? h.status : 'Uncertain') as 'Supported' | 'Uncertain' | 'Contradicted',
           rationale: String(h.rationale || 'Derived from available clinical data.'),
           supportingFindingIds: Array.isArray(h.supportingFindingIds)
             ? h.supportingFindingIds.filter((id: string) => allAllowedIds.has(id))

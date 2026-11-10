@@ -7,7 +7,7 @@ import { InvestigationOrder } from '../../../domain/investigation';
 export const InvestigationsTab: React.FC = () => {
   const { activeCase, requestInvestigation, recordInvestigationResult, deleteInvestigation } = useCase();
   const { currentPersona } = usePersona();
-  const [selectedOrder, setSelectedOrder] = useState<InvestigationOrder>(activeCase.investigations[0]);
+  const [selectedOrder, setSelectedOrder] = useState<InvestigationOrder | null>(activeCase.investigations[0] ?? null);
 
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [newTestName, setNewTestName] = useState('');
@@ -228,7 +228,7 @@ export const InvestigationsTab: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '16px' }}>
                 <div>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>
-                    ORDER ID: {selectedOrder.id} Â· {selectedOrder.category}
+                    ORDER ID: {selectedOrder.id} · {selectedOrder.category}
                   </span>
                   <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
                     {selectedOrder.testName}

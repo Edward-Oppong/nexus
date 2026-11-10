@@ -14,7 +14,8 @@
 import { AutonomousClinicalProvider } from '../src/lib/intelligence/reasoning-provider';
 import { runDeterministicSafetyChecks } from '../src/features/cases/services/deterministic-safety';
 import { exportCaseToFhirR4Bundle } from '../src/lib/interoperability/fhir/fhir-case-exporter';
-import { ClinicalCase, ClinicalFinding } from '../src/domain/case';
+import { ClinicalCase } from '../src/domain/case';
+import { ClinicalFinding } from '../src/domain/finding';
 import { InvestigationOrder } from '../src/domain/investigation';
 
 async function runLiveClinicalWalkthrough() {
@@ -189,6 +190,17 @@ async function runLiveClinicalWalkthrough() {
   });
 
   console.log('  ✓ Generated Differential Diagnoses:');
+  patientCase.hypotheses = reasoningAssessment.hypotheses.map((h: any, idx: number) => ({
+    id: `hyp-live-${idx + 1}`,
+    title: h.label,
+    status: h.status || 'Uncertain',
+    supportingFindingIds: h.supportingFindingIds || [],
+    contradictingFindingIds: h.contradictingFindingIds || [],
+    informationGapIds: [],
+    rationale: h.rationale,
+    clinicalReviewStatus: 'Pending Review' as const,
+  }));
+
   reasoningAssessment.hypotheses.forEach((h: any, idx: number) => {
     console.log(`    ${idx + 1}. [${h.label}] — Status: ${h.status} (Supported by ${h.supportingFindingIds?.length || 0} finding(s))`);
   });
@@ -239,6 +251,17 @@ async function runLiveClinicalWalkthrough() {
   console.log(`  ✓ Adjudication: ${primaryDecision.action} -> ${primaryDecision.adjudicatedHypothesis}`);
   console.log(`  ✓ Excluded Differentials: ${primaryDecision.differentialExcluded.join(', ')}`);
   console.log(`  ✓ Authorizing Signature: ${primaryDecision.authorizingClinician} at ${primaryDecision.timestamp}\n`);
+
+  // Update clinical review status on hypotheses for FHIR provenance
+  patientCase.hypotheses.forEach((hyp) => {
+    if (hyp.title.includes('Appendicitis')) {
+      hyp.clinicalReviewStatus = 'Accepted';
+      hyp.status = 'Supported';
+    } else if (hyp.title.includes('Mesenteric Adenitis')) {
+      hyp.clinicalReviewStatus = 'Rejected';
+      hyp.status = 'Contradicted';
+    }
+  });
 
   // STEP 6: FHIR R4 BUNDLE EXPORT
   console.log('📌 STEP 6: Exporting FHIR R4 Interoperability Bundle');

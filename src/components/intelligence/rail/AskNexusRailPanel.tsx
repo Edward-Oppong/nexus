@@ -168,8 +168,8 @@ Answer:`;
         ans = 'No candidate diagnoses have been generated yet. Run Nexus Analysis to generate grounded differential hypotheses from the verified findings.';
       }
     } else if (q.includes('missing') || q.includes('pending') || q.includes('gap') || q.includes('investigation')) {
-      const gaps = activeCase.informationGaps;
-      const pending = activeCase.investigations.filter(
+      const gaps = activeCase.informationGaps || [];
+      const pending = (activeCase.investigations || []).filter(
         (i) => i.status !== 'COMPLETED' && i.status !== 'Result available'
       );
       const missingFindings =
@@ -218,10 +218,10 @@ Answer:`;
       q.includes('overview') ||
       q.includes('finding')
     ) {
-      const findings = activeCase.findings.filter(
-        (f) => f.provenance.verificationStatus !== 'Rejected'
+      const findings = (activeCase.findings || []).filter(
+        (f) => f.provenance?.verificationStatus !== 'Rejected'
       );
-      const safetyCount = activeCase.safetyIssues.length;
+      const safetyCount = (activeCase.safetyIssues || []).length;
       ans =
         `Case has ${findings.length} active verified finding(s) and ${safetyCount} safety alert(s).` +
         (nexusAssessment
@@ -231,7 +231,7 @@ Answer:`;
             }...`
           : ' Run Nexus Analysis for a full clinical summary.');
     } else if (q.includes('safety') || q.includes('alert') || q.includes('critical')) {
-      const safetyIssues = activeCase.safetyIssues;
+      const safetyIssues = activeCase.safetyIssues || [];
       if (safetyIssues.length > 0) {
         ans = `${safetyIssues.length} active safety alert(s): ${safetyIssues
           .slice(0, 2)
@@ -241,13 +241,13 @@ Answer:`;
         ans = 'No active safety alerts have been flagged for this case at this time.';
       }
     } else {
-      const findings = activeCase.findings.filter(
-        (f) => f.provenance.verificationStatus !== 'Rejected'
+      const findings = (activeCase.findings || []).filter(
+        (f) => f.provenance?.verificationStatus !== 'Rejected'
       );
       ans =
         `Case ${activeCase.overview?.id || 'under review'} has ${findings.length} active finding(s), ` +
-        `${activeCase.hypotheses.length} candidate hypothesis(es), and ` +
-        `${activeCase.safetyIssues.length} safety alert(s).` +
+        `${(activeCase.hypotheses || []).length} candidate hypothesis(es), and ` +
+        `${(activeCase.safetyIssues || []).length} safety alert(s).` +
         (nexusAssessment
           ? ' Nexus assessment has been generated — review the Reasoning tab for the full report.'
           : ' Run Nexus Analysis for grounded differential diagnosis.');
