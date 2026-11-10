@@ -354,9 +354,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
                       style={{
                         padding: '10px 12px',
                         borderRadius: '8px',
-                        border: `1px solid ${
-                          selectedBadge === 'clinician' ? 'var(--accent-primary)' : 'var(--border-subtle)'
-                        }`,
+                        border: `1px solid ${selectedBadge === 'clinician' ? 'var(--accent-primary)' : 'var(--border-subtle)'
+                          }`,
                         backgroundColor:
                           selectedBadge === 'clinician' ? 'var(--accent-subtle)' : 'var(--bg-subtle)',
                         cursor: 'pointer',
@@ -417,9 +416,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
                       style={{
                         padding: '10px 12px',
                         borderRadius: '8px',
-                        border: `1px solid ${
-                          selectedBadge === 'admin' ? 'var(--accent-primary)' : 'var(--border-subtle)'
-                        }`,
+                        border: `1px solid ${selectedBadge === 'admin' ? 'var(--accent-primary)' : 'var(--border-subtle)'
+                          }`,
                         backgroundColor: selectedBadge === 'admin' ? 'var(--accent-subtle)' : 'var(--bg-subtle)',
                         cursor: 'pointer',
                         display: 'flex',

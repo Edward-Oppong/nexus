@@ -48,6 +48,7 @@ import {
   Bolt,
   ClipboardList,
   Printer,
+  Clock,
 } from 'lucide-react';
 import {
   extractClinicalDataFromFile,
@@ -2626,28 +2627,39 @@ export const CaseIntakeWorkspace: React.FC = () => {
               });
               const esi = triageInfo.esiEvaluation;
               if (!esi) return null;
+              const isProvisional = Boolean(esi.isAwaitingAssessment);
               return (
                 <div
                   style={{
                     marginBottom: '16px',
                     padding: '12px',
                     borderRadius: '8px',
-                    backgroundColor: esi.level === 1 ? 'var(--danger-subtle)' : esi.level === 2 ? 'var(--warning-subtle)' : 'var(--bg-subtle)',
-                    border: `1px solid ${esi.badgeColor}50`,
+                    backgroundColor: isProvisional
+                      ? 'var(--bg-subtle)'
+                      : esi.level === 1
+                      ? 'var(--danger-subtle)'
+                      : esi.level === 2
+                      ? 'var(--warning-subtle)'
+                      : 'var(--bg-subtle)',
+                    border: isProvisional
+                      ? '1px dashed var(--border-medium)'
+                      : `1px solid ${esi.badgeColor}50`,
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      {isProvisional && <Clock size={12} style={{ color: 'var(--text-muted)' }} />}
                       ESI Triage Level
                     </span>
                     <span
                       style={{
                         fontSize: '11px',
-                        fontWeight: 800,
+                        fontWeight: 700,
                         padding: '2px 8px',
                         borderRadius: '4px',
-                        backgroundColor: esi.badgeColor,
-                        color: 'var(--bg-surface)',
+                        backgroundColor: isProvisional ? 'var(--bg-elevated)' : esi.badgeColor,
+                        color: isProvisional ? 'var(--text-muted)' : 'var(--bg-surface)',
+                        border: isProvisional ? '1px solid var(--border-subtle)' : 'none',
                       }}
                     >
                       {esi.levelName}
@@ -2699,32 +2711,64 @@ export const CaseIntakeWorkspace: React.FC = () => {
             </div>
 
             {/* Live Safety Status Pill */}
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: '6px',
-                backgroundColor: safetyPreview.concerns.length > 0 ? 'var(--danger-subtle)' : 'var(--success-subtle)',
-                border: `1px solid ${safetyPreview.concerns.length > 0 ? 'var(--danger-border)' : 'var(--success-border)'}`,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                fontSize: '12px',
-                color: safetyPreview.concerns.length > 0 ? 'var(--status-danger)' : 'var(--status-success)',
-                fontWeight: 600,
-              }}
-            >
-              {safetyPreview.concerns.length > 0 ? (
-                <>
-                  <ShieldAlert size={16} />
-                  <span>{safetyPreview.concerns.length} safety alert(s) pending review</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 size={16} />
-                  <span>No safety contradictions detected</span>
-                </>
-              )}
-            </div>
+            {(() => {
+              const hasClinicalSafetyData = Boolean(
+                draft.medications.length > 0 ||
+                draft.allergies.length > 0 ||
+                draft.observations.length > 0
+              );
+
+              if (!hasClinicalSafetyData) {
+                return (
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '6px',
+                      backgroundColor: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontSize: '12px',
+                      color: 'var(--text-muted)',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <Clock size={16} style={{ color: 'var(--text-muted)' }} />
+                    <span>No safety checks performed yet (Awaiting clinical data)</span>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '6px',
+                    backgroundColor: safetyPreview.concerns.length > 0 ? 'var(--danger-subtle)' : 'var(--success-subtle)',
+                    border: `1px solid ${safetyPreview.concerns.length > 0 ? 'var(--danger-border)' : 'var(--success-border)'}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    fontSize: '12px',
+                    color: safetyPreview.concerns.length > 0 ? 'var(--status-danger)' : 'var(--status-success)',
+                    fontWeight: 600,
+                  }}
+                >
+                  {safetyPreview.concerns.length > 0 ? (
+                    <>
+                      <ShieldAlert size={16} />
+                      <span>{safetyPreview.concerns.length} safety alert(s) pending review</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={16} />
+                      <span>No safety contradictions detected</span>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Quick PDF Export of Current Intake & Live Preview */}
             <button

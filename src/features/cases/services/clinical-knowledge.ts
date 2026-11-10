@@ -710,8 +710,16 @@ export function inferCaseTriage(
   const matchedStat = statTriggers.find((t) => fullText.includes(t));
   const matchedHigh = highTriggers.find((t) => fullText.includes(t));
 
+  const hasClinicalContent = Boolean(
+    presentation.title?.trim() ||
+    presentation.historyOfPresentIllness?.trim() ||
+    observations.length > 0
+  );
+
   let priority: 'ROUTINE' | 'HIGH' | 'URGENT' = 'ROUTINE';
-  let rationale = 'Routine evaluation; hemodynamics and observation metrics stable.';
+  let rationale = hasClinicalContent
+    ? 'Routine evaluation; hemodynamics and observation metrics stable.'
+    : 'Provisional triage: Awaiting presenting chief complaint and vital signs assessment.';
 
   if (hasCriticalObservation || matchedStat) {
     priority = 'URGENT';
@@ -783,6 +791,7 @@ export interface EsiTriageEvaluation {
   isLifeSavingRequired: boolean;
   isHighRisk: boolean;
   anticipatedResources: 'MANY' | '>=2' | '1' | '0';
+  isAwaitingAssessment?: boolean;
   dangerZoneTriggered?: boolean;
   bypassDiagnosticImaging?: boolean;
   aclsDirectives?: string[];
@@ -823,6 +832,31 @@ export function evaluateEsiTriage(input: EvaluateEsiInput): EsiTriageEvaluation 
   const patientDemographics = input.patientDemographics;
   const fullText = `${presentation.title || ''} ${presentation.historyOfPresentIllness || ''} ${presentation.pastMedicalHistory || ''} ${presentation.physicalExamNotes || ''}`.toLowerCase();
   const positiveText = stripNegatedClinicalTerms(fullText);
+
+  // If no clinical presentation, complaints, or observations have been entered yet, triage is provisional
+  const hasClinicalContent = Boolean(
+    presentation.title?.trim() ||
+    presentation.historyOfPresentIllness?.trim() ||
+    presentation.physicalExamNotes?.trim() ||
+    observations.length > 0
+  );
+
+  if (!hasClinicalContent) {
+    return {
+      level: 3,
+      levelName: 'Provisional (Awaiting Assessment)',
+      badgeColor: 'var(--text-muted)',
+      rationale: 'Triage acuity and ESI stratification will derive deterministically once the presenting complaint or baseline vital signs are entered in Step 2.',
+      isLifeSavingRequired: false,
+      isHighRisk: false,
+      anticipatedResources: '>=2',
+      isAwaitingAssessment: true,
+      recommendedActions: [
+        'Document presenting chief complaint and history of present illness in Step 2',
+        'Record baseline triage vital signs (HR, BP, SpO2, Temp, RR)',
+      ],
+    };
+  }
 
   // Extract vital signs from observations and free-text notes
   let sbp: number | undefined;
