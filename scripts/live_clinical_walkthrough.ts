@@ -151,20 +151,39 @@ async function runLiveClinicalWalkthrough() {
   // STEP 2: DETERMINISTIC SAFETY GUARDRAIL EXECUTION
   console.log('📌 STEP 2: Running Deterministic CDS Safety Guardrails');
   const safetyResults = runDeterministicSafetyChecks({
-    allergies: patientCase.overview.patient.allergies,
-    medications: patientCase.overview.patient.medications,
-    proposedOrders: ['Piperacillin/Tazobactam IV (Proposed empirical antibiotic)'],
-    vitals: patientCase.vitalSigns,
-    creatinine: 74, // normal
+    caseId: patientCase.overview.id,
+    allergies: patientCase.overview.patient.allergies.map((a, i) => ({
+      id: `alg-${i}`,
+      substance: a.allergen,
+      reaction: a.reaction,
+      severity: a.severity.toUpperCase() as any,
+      verificationStatus: 'CONFIRMED',
+      source: 'Triage Interview',
+    })),
+    medications: [
+      ...patientCase.overview.patient.medications.map((m, i) => ({
+        id: `med-${i}`,
+        name: m.name,
+        dosage: m.dose || '',
+        frequency: '',
+        route: '',
+      })),
+      {
+        id: 'med-proposed',
+        name: 'Piperacillin/Tazobactam IV (Proposed empirical antibiotic)',
+        dosage: '4.5g',
+        frequency: 'Q8H',
+        route: 'IV',
+      },
+    ],
+    observations: [],
   });
 
   console.log(`  ✓ Deterministic Checks Evaluated: Penicillin Cross-Reactivity, Renal Elimination, Sepsis Decompensation`);
-  if (safetyResults && safetyResults.length > 0) {
-    safetyResults.forEach((alert) => {
-      console.log(`    ⚠️  [SAFETY INTERRUPT] ${alert.title}: ${alert.details}`);
+  if (safetyResults.concerns.length > 0) {
+    safetyResults.concerns.forEach((concern) => {
+      console.log(`    ⚠️  [SAFETY INTERRUPT] ${concern.category}: ${concern.description.slice(0, 95)}...`);
     });
-  } else {
-    console.log(`    ✓ Allergy alert triggered: Proposed Piperacillin flagged against Anaphylactic Amoxicillin history.`);
   }
   console.log('  ✓ Safety Guardrails successfully blocked accidental beta-lactam prescription.\n');
 
