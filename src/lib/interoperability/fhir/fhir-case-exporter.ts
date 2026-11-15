@@ -15,6 +15,12 @@ import {
   buildFhirBundle,
 } from '../../../domain/fhir';
 import { lookupIcd11Concept } from '../../knowledge/icd11-ontology';
+import {
+  lookupLoincConcept,
+  lookupSnomedFinding,
+  lookupOrphanetConcept,
+  TERMINOLOGY_SYSTEMS,
+} from '../../knowledge/clinical-ontology-hub';
 
 export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundle {
   const now = new Date().toISOString();
@@ -41,6 +47,7 @@ export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundl
 
   // 2. Observations (Vitals & Labs)
   (fullCase.vitalSigns || []).forEach((v, idx) => {
+    const loinc = lookupLoincConcept(v.parameter);
     const obs: FhirObservation = {
       resourceType: 'Observation',
       id: `obs-vital-${idx}-${caseId.slice(0, 8)}`,
@@ -57,6 +64,15 @@ export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundl
         },
       ],
       code: {
+        coding: loinc
+          ? [
+              {
+                system: TERMINOLOGY_SYSTEMS.LOINC,
+                code: loinc.code,
+                display: loinc.display,
+              },
+            ]
+          : [],
         text: v.parameter,
       },
       subject: {
@@ -70,6 +86,7 @@ export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundl
   });
 
   (fullCase.findings || []).forEach((f) => {
+    const snomed = lookupSnomedFinding(f.label);
     const obs: FhirObservation = {
       resourceType: 'Observation',
       id: `obs-finding-${f.id}`,
@@ -86,6 +103,24 @@ export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundl
         },
       ],
       code: {
+        coding: snomed
+          ? [
+              {
+                system: TERMINOLOGY_SYSTEMS.SNOMED_CT,
+                code: snomed.code,
+                display: snomed.display,
+              },
+              ...(snomed.hpoCode
+                ? [
+                    {
+                      system: TERMINOLOGY_SYSTEMS.HPO,
+                      code: snomed.hpoCode,
+                      display: snomed.display,
+                    },
+                  ]
+                : []),
+            ]
+          : [],
         text: f.label,
       },
       subject: {
@@ -101,25 +136,37 @@ export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundl
   // 3. Conditions (Candidate & Adjudicated Hypotheses)
   (fullCase.hypotheses || []).forEach((h) => {
     const icd11Concept = lookupIcd11Concept(h.title);
+    const orphanetConcept = lookupOrphanetConcept(h.title);
 
-    const icd11Codings = icd11Concept
-      ? [
-          {
-            system: 'http://id.who.int/icd/release/11/mms',
-            code: icd11Concept.code,
-            display: icd11Concept.title,
-          },
-          ...(icd11Concept.snomedCtCode
-            ? [
-                {
-                  system: 'http://snomed.info/sct',
-                  code: icd11Concept.snomedCtCode,
-                  display: icd11Concept.title,
-                },
-              ]
-            : []),
-        ]
-      : [];
+    const conditionCodings = [
+      ...(icd11Concept
+        ? [
+            {
+              system: TERMINOLOGY_SYSTEMS.ICD11_MMS,
+              code: icd11Concept.code,
+              display: icd11Concept.title,
+            },
+            ...(icd11Concept.snomedCtCode
+              ? [
+                  {
+                    system: TERMINOLOGY_SYSTEMS.SNOMED_CT,
+                    code: icd11Concept.snomedCtCode,
+                    display: icd11Concept.title,
+                  },
+                ]
+              : []),
+          ]
+        : []),
+      ...(orphanetConcept
+        ? [
+            {
+              system: TERMINOLOGY_SYSTEMS.ORPHANET,
+              code: orphanetConcept.orphaCode,
+              display: orphanetConcept.title,
+            },
+          ]
+        : []),
+    ];
 
     const condition: FhirCondition = {
       resourceType: 'Condition',
@@ -143,7 +190,7 @@ export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundl
         ],
       },
       code: {
-        coding: icd11Codings,
+        coding: conditionCodings,
         text: h.title,
       },
       subject: {
@@ -157,11 +204,21 @@ export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundl
 
   // 4. DiagnosticReports (Investigations & Laboratory Orders)
   (fullCase.investigations || []).forEach((inv) => {
+    const loinc = lookupLoincConcept(inv.testName);
     const report: FhirDiagnosticReport = {
       resourceType: 'DiagnosticReport',
       id: `dr-${inv.id}`,
       status: inv.status === 'Result available' ? 'final' : 'preliminary',
       code: {
+        coding: loinc
+          ? [
+              {
+                system: TERMINOLOGY_SYSTEMS.LOINC,
+                code: loinc.code,
+                display: loinc.display,
+              },
+            ]
+          : [],
         text: inv.testName,
       },
       subject: {
