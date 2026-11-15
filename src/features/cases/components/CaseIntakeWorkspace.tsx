@@ -2337,45 +2337,159 @@ export const CaseIntakeWorkspace: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Deterministic Safety Preview Box */}
-                {safetyPreview.concerns.length > 0 ? (
-                  <div
-                    style={{
-                      padding: '14px 18px',
-                      backgroundColor: 'var(--danger-subtle)',
-                      border: '1px solid var(--danger-border)',
-                      borderRadius: '8px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--status-danger)', fontWeight: 700, fontSize: '13px', marginBottom: '6px' }}>
-                      <ShieldAlert size={18} />
-                      <span>{safetyPreview.concerns.length} Reviewable Safety Concern(s) Flagged</span>
-                    </div>
-                    {safetyPreview.concerns.map((c) => (
-                      <div key={c.id} style={{ fontSize: '12px', color: 'var(--status-danger)', marginTop: '4px', lineHeight: 1.5 }}>
-                        • <strong>{c.category}</strong>: {c.description}
+                {/* Deterministic Safety & Vital-Sign Review Section (Separated & Non-Contradictory) */}
+                {(() => {
+                  const triageInfo = inferCaseTriage(draft.presentation, draft.observations, undefined, {
+                    dateOfBirth: draft.patient.dateOfBirth,
+                    administrativeSex: draft.patient.administrativeSex,
+                  });
+                  const esi = triageInfo.esiEvaluation;
+                  const hasDangerZoneBreach = Boolean(esi?.dangerZoneTriggered);
+                  const hasSafetyConcerns = safetyPreview.concerns.length > 0;
+                  const hasVitals = draft.observations.some((o) => o.category === 'vital-signs');
+                  const hasMedsOrAllergies = draft.medications.length > 0 || draft.allergies.length > 0;
+
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      {/* Overall Status Banner */}
+                      {hasDangerZoneBreach && !hasSafetyConcerns ? (
+                        <div
+                          style={{
+                            padding: '12px 16px',
+                            backgroundColor: 'var(--warning-subtle)',
+                            border: '1px solid var(--warning-border)',
+                            borderRadius: '8px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            fontSize: '13px',
+                            color: 'var(--status-warning)',
+                            fontWeight: 600,
+                          }}
+                        >
+                          <AlertTriangle size={18} />
+                          <span>Safety evaluation completed. One critical vital-sign threshold breach detected. Patient upgraded to ESI 2.</span>
+                        </div>
+                      ) : hasDangerZoneBreach && hasSafetyConcerns ? (
+                        <div
+                          style={{
+                            padding: '12px 16px',
+                            backgroundColor: 'var(--danger-subtle)',
+                            border: '1px solid var(--danger-border)',
+                            borderRadius: '8px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            fontSize: '13px',
+                            color: 'var(--status-danger)',
+                            fontWeight: 600,
+                          }}
+                        >
+                          <ShieldAlert size={18} />
+                          <span>Safety evaluation alert: {safetyPreview.concerns.length} drug-allergy concern(s) and 1 critical vital-sign threshold breach detected.</span>
+                        </div>
+                      ) : hasSafetyConcerns ? (
+                        <div
+                          style={{
+                            padding: '12px 16px',
+                            backgroundColor: 'var(--danger-subtle)',
+                            border: '1px solid var(--danger-border)',
+                            borderRadius: '8px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            fontSize: '13px',
+                            color: 'var(--status-danger)',
+                            fontWeight: 600,
+                          }}
+                        >
+                          <ShieldAlert size={18} />
+                          <span>Safety evaluation alert: {safetyPreview.concerns.length} reviewable drug-allergy / organ safety concern(s) flagged.</span>
+                        </div>
+                      ) : (
+                        <div
+                          style={{
+                            padding: '12px 16px',
+                            backgroundColor: 'var(--success-subtle)',
+                            border: '1px solid var(--success-border)',
+                            borderRadius: '8px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            fontSize: '13px',
+                            color: 'var(--status-success)',
+                            fontWeight: 600,
+                          }}
+                        >
+                          <CheckCircle2 size={18} />
+                          <span>Safety evaluation clear: All vital parameters within limits and no drug-allergy contraindications detected.</span>
+                        </div>
+                      )}
+
+                      {/* Separated Safety Check Cards: Drug-Allergy vs Vital-Signs */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                        {/* 1. Drug-Allergy & Organ Dosing Guardrail */}
+                        <div
+                          style={{
+                            padding: '12px',
+                            borderRadius: '8px',
+                            backgroundColor: hasSafetyConcerns ? 'var(--danger-subtle)' : 'var(--bg-subtle)',
+                            border: `1px solid ${hasSafetyConcerns ? 'var(--danger-border)' : 'var(--border-subtle)'}`,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: hasSafetyConcerns ? 'var(--status-danger)' : 'var(--text-secondary)' }}>
+                            {hasSafetyConcerns ? <ShieldAlert size={14} /> : <CheckCircle2 size={14} color="var(--status-success)" />}
+                            <span>Drug-Allergy & Organ Dosing</span>
+                          </div>
+                          {hasSafetyConcerns ? (
+                            safetyPreview.concerns.map((c) => (
+                              <div key={c.id} style={{ fontSize: '12px', color: 'var(--status-danger)', marginTop: '4px', lineHeight: 1.4 }}>
+                                • <strong>{c.category}</strong>: {c.description}
+                              </div>
+                            ))
+                          ) : (
+                            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                              {hasMedsOrAllergies
+                                ? '✓ No active drug-allergy contraindications or organ-clearance dosing alerts detected.'
+                                : 'No medications or allergies documented for interaction analysis.'}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* 2. Vital-Sign Threshold & Hemodynamic Evaluation */}
+                        <div
+                          style={{
+                            padding: '12px',
+                            borderRadius: '8px',
+                            backgroundColor: hasDangerZoneBreach ? 'var(--warning-subtle)' : 'var(--bg-subtle)',
+                            border: `1px solid ${hasDangerZoneBreach ? 'var(--warning-border)' : 'var(--border-subtle)'}`,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: hasDangerZoneBreach ? 'var(--status-warning)' : 'var(--text-secondary)' }}>
+                            {hasDangerZoneBreach ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} color="var(--status-success)" />}
+                            <span>Vital-Sign Thresholds</span>
+                          </div>
+                          {hasDangerZoneBreach ? (
+                            <div style={{ fontSize: '12px', color: 'var(--status-warning)', lineHeight: 1.4 }}>
+                              <p style={{ margin: '0 0 4px', fontWeight: 600 }}>
+                                ⚠️ {esi.rationale}
+                              </p>
+                              <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                                Recommended: Urgent re-assessment, continuous monitoring, and resuscitation readiness.
+                              </div>
+                            </div>
+                          ) : (
+                            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                              {hasVitals
+                                ? '✓ All documented vital signs are within stable clinical limits. No danger-zone breaches detected.'
+                                : 'Awaiting baseline vital signs assessment.'}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div
-                    style={{
-                      padding: '12px 16px',
-                      backgroundColor: 'var(--success-subtle)',
-                      border: '1px solid var(--success-border)',
-                      borderRadius: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      fontSize: '13px',
-                      color: 'var(--status-success)',
-                      fontWeight: 500,
-                    }}
-                  >
-                    <CheckCircle2 size={16} />
-                    <span>Deterministic safety evaluation clear: No active drug-allergy or critical threshold conflicts detected.</span>
-                  </div>
-                )}
+                    </div>
+                  );
+                })()}
 
                 {/* Case Summary Grid */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '12px' }}>

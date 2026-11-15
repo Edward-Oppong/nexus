@@ -1050,6 +1050,9 @@ export const CommunityAcquiredPneumoniaEvaluator: ClinicalCriteriaEvaluator = {
     const tempVal = tempObs ? extractNumber(tempObs.value) : null;
     const hasFever = (tempVal !== null && tempVal >= 38.0) || hasAffirmative(textAll, 'fever') || hasAffirmative(textAll, 'pyrexia');
 
+    const spo2Obs = observations.find((o) => /spo2|oxygen/i.test(`${o.code} ${o.display}`));
+    const spo2Val = spo2Obs ? extractNumber(spo2Obs.value) : null;
+
     items.push({
       code: 'CAP-MIN-2',
       name: 'Systemic signs of infection (Fever ≥ 38.0°C or elevated inflammatory biomarkers)',
@@ -1067,13 +1070,16 @@ export const CommunityAcquiredPneumoniaEvaluator: ClinicalCriteriaEvaluator = {
     } else if (hasCrackles && hasCoughOrSputum && hasFever) {
       overallStatus = 'HIGH_PROBABILITY';
       summarySentence = `High clinical suspicion for Community-Acquired Pneumonia based on focal auscultatory crackles, productive cough, and fever. Confirmatory chest radiography recommended.`;
+    } else if (hasRespiratorySigns && (hasFever || (spo2Val !== null && spo2Val < 92))) {
+      overallStatus = 'POSSIBLE';
+      summarySentence = `Suspected Community-Acquired Pneumonia / Lower Respiratory Tract Infection based on acute respiratory symptoms and gas-exchange compromise (SpO2 ${spo2Val ?? 'low'}%). Urgent confirmatory chest radiography (CXR) and inflammatory biomarkers required.`;
     }
 
     return {
       criteriaId: 'CRITERIA: CAP-2024',
       criteriaName: 'BTS / IDSA Diagnostic Criteria for Community-Acquired Pneumonia',
       diagnosticLabel: 'Community-Acquired Pneumonia (CAP)',
-      differentialLabels: ['Acute Viral Bronchitis / Atypical Pneumonitis'],
+      differentialLabels: ['Acute Viral Bronchitis / Atypical Pneumonitis', 'Acute Exacerbation of Asthma / COPD'],
       version: '2024.1',
       evaluatedAt: new Date().toISOString(),
       overallStatus,
@@ -1082,6 +1088,295 @@ export const CommunityAcquiredPneumoniaEvaluator: ClinicalCriteriaEvaluator = {
       inputsMissing,
       items,
       governingGuideline: 'NICE Clinical Guideline CG191 / IDSA/ATS CAP Guidelines 2019',
+    };
+  },
+};
+
+// ── 10. Acute Hypoxemic Respiratory Insufficiency (BTS / WHO) ──
+export const AcuteHypoxemicRespiratoryFailureEvaluator: ClinicalCriteriaEvaluator = {
+  criteriaId: 'CRITERIA: WHO-BTS-AHRF-2024',
+  name: 'BTS / WHO Clinical Framework for Acute Hypoxemic Respiratory Insufficiency',
+  version: '2024.1',
+  evaluate: ({ presentation, observations }) => {
+    const inputsUsed: string[] = [];
+    const inputsMissing: string[] = [];
+    const items: CriteriaItemResult[] = [];
+    const textAll = `${presentation.title || ''} ${presentation.historyOfPresentIllness || ''} ${presentation.pastMedicalHistory || ''} ${presentation.physicalExamNotes || ''}`.toLowerCase();
+
+    const spo2Obs = observations.find((o) => /spo2|oxygen\s*sat/i.test(`${o.code} ${o.display}`));
+    const spo2Val = spo2Obs ? extractNumber(spo2Obs.value) : null;
+    const hasHypoxemia = (spo2Val !== null && spo2Val < 92) || hasAffirmative(textAll, 'hypoxia') || hasAffirmative(textAll, 'hypoxemia') || hasAffirmative(textAll, 'low spo2') || hasAffirmative(textAll, 'low oxygen');
+    const hasMildDesat = spo2Val !== null && spo2Val >= 92 && spo2Val < 95;
+
+    if (spo2Obs) inputsUsed.push(`Oxygen Saturation (${spo2Obs.value})`);
+    else inputsMissing.push('Continuous Pulse Oximetry (SpO2)');
+
+    items.push({
+      code: 'AHRF-CRIT-1',
+      name: 'Objective arterial hypoxemia (SpO2 < 92% on room air or requiring supplemental O2)',
+      category: 'MAJOR',
+      status: hasHypoxemia ? 'MET' : hasMildDesat ? 'MET' : 'UNMET',
+      evidenceSummary: hasHypoxemia ? `Confirmed room air hypoxemia (SpO2 ${spo2Val ?? '<92'}%)` : hasMildDesat ? `Borderline desaturation (SpO2 ${spo2Val}%)` : 'SpO2 ≥ 95% on room air',
+      sourceObservationIds: spo2Obs ? [spo2Obs.id] : undefined,
+    });
+
+    const rrObs = observations.find((o) => /respiratory\s*rate|rr\b/i.test(`${o.code} ${o.display}`));
+    const rrVal = rrObs ? extractNumber(rrObs.value) : null;
+    const hasTachypnea = (rrVal !== null && rrVal > 20) || hasAffirmative(textAll, 'tachypnea') || hasAffirmative(textAll, 'rapid breathing');
+
+    const hasDyspnea = hasAffirmative(textAll, 'dyspnea') || hasAffirmative(textAll, 'shortness of breath') || hasAffirmative(textAll, 'breathlessness') || hasAffirmative(textAll, 'respiratory distress') || hasAffirmative(textAll, 'difficulty breathing');
+
+    items.push({
+      code: 'AHRF-CRIT-2',
+      name: 'Subjective dyspnea, increased work of breathing, or tachypnea (RR > 20 breaths/min)',
+      category: 'MAJOR',
+      status: (hasTachypnea || hasDyspnea) ? 'MET' : 'UNMET',
+      evidenceSummary: hasTachypnea && hasDyspnea ? `Documented dyspnea with tachypnea (RR ${rrVal ?? '>20'}/min)` : hasDyspnea ? 'Subjective acute breathlessness' : hasTachypnea ? `Tachypnea RR ${rrVal}/min` : 'Normal work of breathing',
+      sourceObservationIds: rrObs ? [rrObs.id] : undefined,
+    });
+
+    inputsMissing.push('Stat Arterial Blood Gas (ABG) for PaO2/FiO2 ratio & Acid-Base Balance');
+    inputsMissing.push('Urgent Portable Chest Radiography (PA / AP Supine)');
+    inputsMissing.push('12-Lead Electrocardiogram (ECG)');
+
+    let overallStatus: CriteriaEvaluation['overallStatus'] = 'REJECTED';
+    let summarySentence = 'Room air oxygenation and respiratory mechanics remain within normal physiological limits.';
+
+    if (hasHypoxemia && (hasTachypnea || hasDyspnea)) {
+      overallStatus = 'HIGH_PROBABILITY';
+      summarySentence = `Acute Hypoxemic Respiratory Insufficiency established by objective room-air desaturation (SpO2 ${spo2Val ?? '<92'}%) and respiratory distress (RR ${rrVal ?? '>20'}/min). Immediate supplemental oxygen titration and stat ABG/CXR diagnostic workup indicated.`;
+    } else if (hasHypoxemia || (hasMildDesat && hasDyspnea) || hasDyspnea) {
+      overallStatus = 'POSSIBLE';
+      summarySentence = `Suspected Acute Respiratory Impairment based on presenting dyspnea and compromised room-air gas exchange (SpO2 ${spo2Val ?? 'decreased'}%). Serial monitoring and confirmatory workup required.`;
+    }
+
+    return {
+      criteriaId: 'CRITERIA: WHO-BTS-AHRF-2024',
+      criteriaName: 'BTS / WHO Clinical Framework for Acute Hypoxemic Respiratory Insufficiency',
+      diagnosticLabel: 'Acute Hypoxemic Respiratory Failure / Insufficiency',
+      differentialLabels: [
+        'Community-Acquired Pneumonia (CAP)',
+        'Acute Exacerbation of Asthma / COPD',
+        'Suspected Pulmonary Embolism (PE)',
+        'Acute Cardiogenic Pulmonary Edema / Left Heart Failure',
+      ],
+      version: '2024.1',
+      evaluatedAt: new Date().toISOString(),
+      overallStatus,
+      summarySentence,
+      inputsUsed,
+      inputsMissing,
+      items,
+      governingGuideline: 'British Thoracic Society (BTS) Oxygen Guideline 2024 / WHO SARI Clinical Management Protocol',
+    };
+  },
+};
+
+// ── 11. Acute Obstructive Airway Exacerbation (GINA / GOLD) ───
+export const AcuteObstructiveAirwayEvaluator: ClinicalCriteriaEvaluator = {
+  criteriaId: 'CRITERIA: GINA-GOLD-2024',
+  name: 'GINA / GOLD Diagnostic Framework for Acute Obstructive Airway Exacerbation',
+  version: '2024.1',
+  evaluate: ({ presentation, observations }) => {
+    const inputsUsed: string[] = [];
+    const inputsMissing: string[] = [];
+    const items: CriteriaItemResult[] = [];
+    const textAll = `${presentation.title || ''} ${presentation.historyOfPresentIllness || ''} ${presentation.pastMedicalHistory || ''} ${presentation.physicalExamNotes || ''}`.toLowerCase();
+
+    const hasWheeze = hasAffirmative(textAll, 'wheeze') || hasAffirmative(textAll, 'wheezing') || hasAffirmative(textAll, 'bronchospasm') || hasAffirmative(textAll, 'expiratory wheeze');
+    const hasHistory = hasAffirmative(textAll, 'asthma') || hasAffirmative(textAll, 'copd') || hasAffirmative(textAll, 'emphysema') || hasAffirmative(textAll, 'chronic bronchitis') || hasAffirmative(textAll, 'inhaler') || hasAffirmative(textAll, 'salbutamol') || hasAffirmative(textAll, 'albuterol');
+    const hasDyspnea = hasAffirmative(textAll, 'dyspnea') || hasAffirmative(textAll, 'shortness of breath') || hasAffirmative(textAll, 'chest tightness');
+
+    const spo2Obs = observations.find((o) => /spo2|oxygen/i.test(`${o.code} ${o.display}`));
+    const spo2Val = spo2Obs ? extractNumber(spo2Obs.value) : null;
+    const hasHypoxia = spo2Val !== null && spo2Val < 92;
+
+    items.push({
+      code: 'OBS-CRIT-1',
+      name: 'Auscultatory expiratory wheezing or documented reversible bronchospasm',
+      category: 'MAJOR',
+      status: hasWheeze ? 'MET' : 'UNMET',
+      evidenceSummary: hasWheeze ? 'Expiratory polyphonic wheezing documented' : 'No documented wheezing',
+    });
+
+    items.push({
+      code: 'OBS-CRIT-2',
+      name: 'Underlying obstructive pulmonary history (Asthma, COPD, or regular bronchodilator use)',
+      category: 'MAJOR',
+      status: hasHistory ? 'MET' : 'UNMET',
+      evidenceSummary: hasHistory ? 'Known history of chronic obstructive lung disease / asthma' : 'No documented obstructive history',
+    });
+
+    inputsMissing.push('Bedside Peak Expiratory Flow (PEF) / Forced Expiratory Volume (FEV1)');
+    inputsMissing.push('Chest X-ray to exclude pneumothorax or secondary bacterial consolidation');
+
+    let overallStatus: CriteriaEvaluation['overallStatus'] = 'REJECTED';
+    let summarySentence = 'No clinical signs of acute obstructive airway exacerbation or bronchospasm.';
+
+    if (hasWheeze && (hasHistory || hasDyspnea)) {
+      overallStatus = 'HIGH_PROBABILITY';
+      summarySentence = `High clinical suspicion for Acute Exacerbation of Asthma / COPD with documented bronchospastic wheezing and acute respiratory symptoms. Nebulized bronchodilators and systemic corticosteroids indicated.`;
+    } else if (hasHistory && (hasDyspnea || hasHypoxia)) {
+      overallStatus = 'POSSIBLE';
+      summarySentence = `Possible Acute Exacerbation of Asthma / COPD in patient with documented obstructive history presenting with acute dyspnea / hypoxemia. Bedside peak flow assessment recommended.`;
+    }
+
+    return {
+      criteriaId: 'CRITERIA: GINA-GOLD-2024',
+      criteriaName: 'GINA / GOLD Diagnostic Framework for Acute Obstructive Airway Exacerbation',
+      diagnosticLabel: 'Acute Exacerbation of Asthma / COPD',
+      differentialLabels: [
+        'Acute Hypoxemic Respiratory Failure / Insufficiency',
+        'Acute Viral Bronchitis / Tracheobronchitis',
+        'Congestive Heart Failure (Cardiac Asthma)',
+      ],
+      version: '2024.1',
+      evaluatedAt: new Date().toISOString(),
+      overallStatus,
+      summarySentence,
+      inputsUsed,
+      inputsMissing,
+      items,
+      governingGuideline: 'Global Initiative for Asthma (GINA 2024) / Global Initiative for Chronic Obstructive Lung Disease (GOLD 2024)',
+    };
+  },
+};
+
+// ── 12. ESC / Wells Diagnostic Criteria for Pulmonary Embolism ─
+export const PulmonaryEmbolismWellsEvaluator: ClinicalCriteriaEvaluator = {
+  criteriaId: 'CRITERIA: ESC-WELLS-PE-2024',
+  name: 'ESC / Wells Diagnostic Criteria for Acute Pulmonary Embolism',
+  version: '2024.1',
+  evaluate: ({ presentation, observations }) => {
+    const inputsUsed: string[] = [];
+    const inputsMissing: string[] = [];
+    const items: CriteriaItemResult[] = [];
+    const textAll = `${presentation.title || ''} ${presentation.historyOfPresentIllness || ''} ${presentation.pastMedicalHistory || ''} ${presentation.physicalExamNotes || ''}`.toLowerCase();
+
+    const hrObs = observations.find((o) => /heart\s*rate|pulse|hr\b/i.test(`${o.code} ${o.display}`));
+    const hrVal = hrObs ? extractNumber(hrObs.value) : null;
+    const hasTachycardia = (hrVal !== null && hrVal > 100) || hasAffirmative(textAll, 'tachycardia');
+
+    const hasPleuriticPain = hasAffirmative(textAll, 'pleuritic') || hasAffirmative(textAll, 'sharp chest pain') || hasAffirmative(textAll, 'chest pain with inspiration');
+    const hasDyspnea = hasAffirmative(textAll, 'dyspnea') || hasAffirmative(textAll, 'shortness of breath') || hasAffirmative(textAll, 'acute breathlessness');
+    const hasDvtSigns = hasAffirmative(textAll, 'leg swelling') || hasAffirmative(textAll, 'calf tenderness') || hasAffirmative(textAll, 'dvt') || hasAffirmative(textAll, 'deep vein thrombosis');
+    const hasPriorVte = hasAffirmative(textAll, 'prior pe') || hasAffirmative(textAll, 'prior dvt') || hasAffirmative(textAll, 'history of pe') || hasAffirmative(textAll, 'history of dvt');
+    const hasHemoptysis = hasAffirmative(textAll, 'hemoptysis') || hasAffirmative(textAll, 'coughing blood');
+    const hasMalignancy = hasAffirmative(textAll, 'cancer') || hasAffirmative(textAll, 'malignancy') || hasAffirmative(textAll, 'chemotherapy');
+
+    let wellsScore = 0;
+    if (hasDvtSigns) wellsScore += 3.0;
+    if (hasTachycardia) wellsScore += 1.5;
+    if (hasPriorVte) wellsScore += 1.5;
+    if (hasHemoptysis) wellsScore += 1.0;
+    if (hasMalignancy) wellsScore += 1.0;
+    if (hasDyspnea && (hasPleuriticPain || hasTachycardia)) wellsScore += 3.0;
+
+    items.push({
+      code: 'WELLS-PE-SCORE',
+      name: `Wells PE Clinical Score (Score: ${wellsScore.toFixed(1)})`,
+      category: 'MAJOR',
+      status: wellsScore >= 2.0 ? 'MET' : 'UNMET',
+      evidenceSummary: `Calculated Wells score: ${wellsScore.toFixed(1)} (${wellsScore > 4.0 ? 'PE Likely' : wellsScore >= 2.0 ? 'Intermediate Risk' : 'Low Risk'})`,
+    });
+
+    inputsMissing.push('Quantitative High-Sensitivity D-Dimer Assay');
+    inputsMissing.push('Computed Tomography Pulmonary Angiography (CTPA)');
+    inputsMissing.push('12-Lead ECG for S1Q3T3 / Right Ventricular Strain Pattern');
+
+    let overallStatus: CriteriaEvaluation['overallStatus'] = 'REJECTED';
+    let summarySentence = 'Wells PE pre-test probability is low; acute pulmonary embolism unlikely without further risk factors.';
+
+    if (wellsScore > 4.0) {
+      overallStatus = 'HIGH_PROBABILITY';
+      summarySentence = `High pre-test probability for Acute Pulmonary Embolism (Wells Score: ${wellsScore.toFixed(1)}). Immediate CT Pulmonary Angiography (CTPA) or therapeutic anticoagulation readiness indicated.`;
+    } else if (wellsScore >= 2.0 || (hasDyspnea && hasPleuriticPain)) {
+      overallStatus = 'POSSIBLE';
+      summarySentence = `Intermediate pre-test probability for Acute Pulmonary Embolism (Wells Score: ${wellsScore.toFixed(1)}) with acute pleuritic/respiratory symptoms. Urgent quantitative D-dimer assay recommended.`;
+    }
+
+    return {
+      criteriaId: 'CRITERIA: ESC-WELLS-PE-2024',
+      criteriaName: 'ESC / Wells Diagnostic Criteria for Acute Pulmonary Embolism',
+      diagnosticLabel: 'Suspected Pulmonary Embolism (PE)',
+      differentialLabels: [
+        'Acute Hypoxemic Respiratory Failure / Insufficiency',
+        'Acute Coronary Syndrome (Unstable Angina / NSTEMI)',
+        'Acute Pleuritis / Musculoskeletal Chest Wall Pain',
+      ],
+      version: '2024.1',
+      evaluatedAt: new Date().toISOString(),
+      overallStatus,
+      summarySentence,
+      inputsUsed,
+      inputsMissing,
+      items,
+      governingGuideline: '2024 ESC Guidelines for the Diagnosis and Management of Acute Pulmonary Embolism',
+    };
+  },
+};
+
+// ── 13. ESC / AHA Clinical Framework for Acute Coronary Syndrome 
+export const AcuteCoronarySyndromeEvaluator: ClinicalCriteriaEvaluator = {
+  criteriaId: 'CRITERIA: ESC-AHA-ACS-2024',
+  name: 'ESC / AHA Clinical Framework for Acute Coronary Syndrome (ACS)',
+  version: '2024.1',
+  evaluate: ({ presentation, observations }) => {
+    const inputsUsed: string[] = [];
+    const inputsMissing: string[] = [];
+    const items: CriteriaItemResult[] = [];
+    const textAll = `${presentation.title || ''} ${presentation.historyOfPresentIllness || ''} ${presentation.pastMedicalHistory || ''} ${presentation.physicalExamNotes || ''}`.toLowerCase();
+
+    const hasChestPain = hasAffirmative(textAll, 'chest pain') || hasAffirmative(textAll, 'angina') || hasAffirmative(textAll, 'retrosternal') || hasAffirmative(textAll, 'substernal') || hasAffirmative(textAll, 'crushing chest') || hasAffirmative(textAll, 'pressure');
+    const hasRadiation = hasAffirmative(textAll, 'radiat') || hasAffirmative(textAll, 'left arm') || hasAffirmative(textAll, 'jaw') || hasAffirmative(textAll, 'neck');
+    const hasDiaphoresis = hasAffirmative(textAll, 'diaphoresis') || hasAffirmative(textAll, 'sweating') || hasAffirmative(textAll, 'clammy');
+    const hasDyspnea = hasAffirmative(textAll, 'dyspnea') || hasAffirmative(textAll, 'shortness of breath');
+
+    const tropObs = observations.find((o) => /troponin|c-trop|hsc-tn/i.test(`${o.code} ${o.display}`));
+    const hasElevatedTrop = tropObs && (/high|elevated|positive/i.test(tropObs.interpretation || '') || (extractNumber(tropObs.value) ?? 0) > 14);
+
+    items.push({
+      code: 'ACS-CRIT-1',
+      name: 'Anginal equivalent symptoms (Substernal chest pressure, radiation to arm/jaw, diaphoresis)',
+      category: 'MAJOR',
+      status: hasChestPain ? 'MET' : 'UNMET',
+      evidenceSummary: hasChestPain ? 'Ischemic chest discomfort documented' : 'No documented anginal chest pain',
+    });
+
+    inputsMissing.push('Stat 12-Lead Electrocardiogram (ECG within 10 minutes of arrival)');
+    inputsMissing.push('Serial High-Sensitivity Cardiac Troponin (0h / 1h algorithm)');
+
+    let overallStatus: CriteriaEvaluation['overallStatus'] = 'REJECTED';
+    let summarySentence = 'No acute anginal chest pain or ischemic ECG equivalents documented.';
+
+    if (hasElevatedTrop && hasChestPain) {
+      overallStatus = 'DEFINITE';
+      summarySentence = `Confirmed Acute Myocardial Infarction / ACS with ischemic chest symptoms and elevated cardiac troponin. Immediate cardiology activation and antiplatelet therapy required.`;
+    } else if (hasChestPain && (hasRadiation || hasDiaphoresis)) {
+      overallStatus = 'HIGH_PROBABILITY';
+      summarySentence = `High clinical suspicion for Acute Coronary Syndrome based on typical ischemic chest pain with classic radiation / diaphoresis. Stat 12-lead ECG and serial hs-cTn mandatory.`;
+    } else if (hasChestPain || (hasDyspnea && hasDiaphoresis)) {
+      overallStatus = 'POSSIBLE';
+      summarySentence = `Possible Acute Coronary Syndrome / Anginal Equivalent. Urgent serial cardiac biomarkers and ECG required to rule out acute ischemia.`;
+    }
+
+    return {
+      criteriaId: 'CRITERIA: ESC-AHA-ACS-2024',
+      criteriaName: 'ESC / AHA Clinical Framework for Acute Coronary Syndrome (ACS)',
+      diagnosticLabel: 'Acute Coronary Syndrome (Unstable Angina / NSTEMI / STEMI)',
+      differentialLabels: [
+        'Acute Pericarditis / Myocarditis',
+        'Suspected Pulmonary Embolism (PE)',
+        'Gastroesophageal Reflux Disease (GERD) / Esophageal Spasm',
+      ],
+      version: '2024.1',
+      evaluatedAt: new Date().toISOString(),
+      overallStatus,
+      summarySentence,
+      inputsUsed,
+      inputsMissing,
+      items,
+      governingGuideline: '2023 ESC Guidelines for the Management of Acute Coronary Syndromes / 2024 ACC/AHA STEMI/NSTEMI Guidelines',
     };
   },
 };
@@ -1151,6 +1446,11 @@ export const Esi1ResuscitationEvaluator: ClinicalCriteriaEvaluator = {
 // ── Criteria Registry ──────────────────────────────────────────
 export const CLINICAL_CRITERIA_REGISTRY: Record<string, ClinicalCriteriaEvaluator> = {
   'CRITERIA: AHA-ACLS-2024': Esi1ResuscitationEvaluator,
+  'CRITERIA: WHO-BTS-AHRF-2024': AcuteHypoxemicRespiratoryFailureEvaluator,
+  'CRITERIA: GINA-GOLD-2024': AcuteObstructiveAirwayEvaluator,
+  'CRITERIA: ESC-WELLS-PE-2024': PulmonaryEmbolismWellsEvaluator,
+  'CRITERIA: ESC-AHA-ACS-2024': AcuteCoronarySyndromeEvaluator,
+  'CRITERIA: CAP-2024': CommunityAcquiredPneumoniaEvaluator,
   'CRITERIA: WSES-APP-2020': AcuteAppendicitisEvaluator,
   'CRITERIA: WHO-MALARIA-2023': MalariaEvaluator,
   'CRITERIA: NICE-AGE-2024': AcuteGastroenteritisEvaluator,
@@ -1158,7 +1458,6 @@ export const CLINICAL_CRITERIA_REGISTRY: Record<string, ClinicalCriteriaEvaluato
   'CRITERIA: EAU-UTI-2024': UrinaryTractInfectionEvaluator,
   'CRITERIA: WHO-TYPHOID-2023': EntericFeverEvaluator,
   'CRITERIA: SEPSIS-3': Sepsis3Evaluator,
-  'CRITERIA: CAP-2024': CommunityAcquiredPneumoniaEvaluator,
   'CRITERIA: DUKE-2023': ModifiedDukeEvaluator,
 };
 

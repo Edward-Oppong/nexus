@@ -368,7 +368,7 @@ export function generateCaseReportHtml({
     `).join('')}
   ` : `
     <div style="padding: 8px 12px; background: var(--success-subtle); border: 1px solid var(--success-border); border-radius: 6px; font-size: 9pt; color: var(--status-success);">
-      ✓ No acute drug-allergy contraindications or critical threshold conflicts detected.
+      ✓ No acute drug-allergy contraindications or organ-clearance dosing alerts detected.
     </div>
   `}
 
