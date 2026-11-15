@@ -2540,53 +2540,74 @@ export const CaseIntakeWorkspace: React.FC = () => {
                     paddingTop: '16px',
                     borderTop: '1px solid var(--border-subtle)',
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '12px',
+                    flexDirection: 'column',
+                    gap: '10px',
                   }}
                 >
+                  {/* Primary CTA — Nexus Analysis */}
+                  <button
+                    disabled={isSubmitting}
+                    onClick={() => handleExecuteCreation(true)}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                      padding: '14px 22px',
+                      borderRadius: '8px',
+                      backgroundColor: 'var(--accent-primary)',
+                      color: 'var(--bg-surface)',
+                      border: 'none',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                      cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                      width: '100%',
+                      opacity: isSubmitting ? 0.65 : 1,
+                      transition: 'opacity 0.15s ease',
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Play size={15} fill="var(--bg-surface)" />
+                      <span>{isSubmitting ? 'Persisting & Analyzing...' : 'Create Case & Run Nexus Analysis'}</span>
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 400,
+                        opacity: 0.85,
+                        lineHeight: 1.4,
+                        maxWidth: '420px',
+                        textAlign: 'center',
+                      }}
+                    >
+                      Deterministic guardrails + multi-model AI synthesis across 17,000+ ICD-11 diagnoses with live PubMed evidence retrieval
+                    </span>
+                  </button>
+
+                  {/* Secondary — Data Record Only */}
                   <button
                     disabled={isSubmitting}
                     onClick={() => handleExecuteCreation(false)}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
+                      justifyContent: 'center',
                       gap: '6px',
-                      padding: '10px 18px',
+                      padding: '9px 18px',
                       borderRadius: '6px',
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
+                      backgroundColor: 'transparent',
+                      color: 'var(--text-secondary)',
                       border: '1px solid var(--border-medium)',
-                      fontSize: '13px',
-                      fontWeight: 600,
+                      fontSize: '12px',
+                      fontWeight: 500,
                       cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                      opacity: isSubmitting ? 0.5 : 1,
                     }}
                   >
-                    <Save size={14} />
+                    <Save size={13} />
                     <span>Create Case (Data Record Only)</span>
-                  </button>
-
-                  <button
-                    disabled={isSubmitting}
-                    onClick={() => handleExecuteCreation(true)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '10px 22px',
-                      borderRadius: '6px',
-                      backgroundColor: 'var(--accent-primary)',
-                      color: 'var(--bg-surface)',
-                      border: 'none',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                    }}
-                  >
-                    <Play size={14} fill="var(--bg-surface)" />
-                    <span>{isSubmitting ? 'Persisting & Analyzing...' : 'Create Case & Run Nexus Analysis'}</span>
                   </button>
                 </div>
               </div>

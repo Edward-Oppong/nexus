@@ -14,6 +14,7 @@ import {
   FhirResource,
   buildFhirBundle,
 } from '../../../domain/fhir';
+import { lookupIcd11Concept } from '../../knowledge/icd11-ontology';
 
 export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundle {
   const now = new Date().toISOString();
@@ -99,6 +100,27 @@ export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundl
 
   // 3. Conditions (Candidate & Adjudicated Hypotheses)
   (fullCase.hypotheses || []).forEach((h) => {
+    const icd11Concept = lookupIcd11Concept(h.title);
+
+    const icd11Codings = icd11Concept
+      ? [
+          {
+            system: 'http://id.who.int/icd/release/11/mms',
+            code: icd11Concept.code,
+            display: icd11Concept.title,
+          },
+          ...(icd11Concept.snomedCtCode
+            ? [
+                {
+                  system: 'http://snomed.info/sct',
+                  code: icd11Concept.snomedCtCode,
+                  display: icd11Concept.title,
+                },
+              ]
+            : []),
+        ]
+      : [];
+
     const condition: FhirCondition = {
       resourceType: 'Condition',
       id: `cond-${h.id}`,
@@ -121,6 +143,7 @@ export function exportCaseToFhirR4Bundle(fullCase: FullSyntheticCase): FhirBundl
         ],
       },
       code: {
+        coding: icd11Codings,
         text: h.title,
       },
       subject: {

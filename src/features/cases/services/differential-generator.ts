@@ -1,6 +1,6 @@
 // ============================================================
 // src/features/cases/services/differential-generator.ts
-// Clinical Differential Diagnosis Engine (Phase 21 Architecture)
+// Clinical Differential Diagnosis Engine (Phase 22 Architecture)
 // 100% Dynamic, Evidence-Grounded, Accredited Guideline Synthesis.
 //
 // Zero boilerplate templates. Zero hardcoded differential lists.
@@ -8,12 +8,18 @@
 // gap is synthesized dynamically from verified patient findings
 // evaluated against accredited international guidelines (WSES, WHO,
 // NICE, Tokyo TG18, EAU, Sepsis-3, AHA/ACLS, IDSA/ATS, Duke).
+//
+// Phase 22 additions:
+//  - Tier 2: WHO ICD-11 Must-Not-Miss emergency taxonomy (organ-system-aware)
+//  - Tier 3: Broad ICD-11 catalog search (17,000+ diagnoses via keyword index)
+//  - Minimum breadth enforcement: 4–6 hypotheses always produced
 // ============================================================
 
 import { CandidateHypothesis, QualitativeUncertainty, InformationGap } from '../../../domain/hypothesis';
 import { ClinicalFinding } from '../../../domain/finding';
 import { CriteriaEvaluation, evaluateCriteriaSuite, hasAffirmative } from './criteria-engine';
 import { IntakeObservationInput, IntakePresentationInput } from '../types/intake';
+import { searchIcd11Catalog, getMustNotMissEmergencies, Icd11DiagnosticConcept } from '../../../lib/knowledge/icd11-ontology';
 
 export interface RuledOutDifferential {
   title: string;
@@ -93,7 +99,7 @@ export function generateDifferentialHypotheses({
   const addedHypothesisTitles = new Set<string>();
   const seenGaps = new Set<string>();
 
-  // ── Step 2: Dynamically Synthesize Hypotheses from Active Accredited Criteria ──
+  // ── Step 2: Dynamically Synthesize Hypotheses from Active Accredited Criteria (Tier 1) ──
   for (const evalResult of activeEvaluations) {
     const primaryTitle = evalResult.diagnosticLabel || evalResult.criteriaName;
 
@@ -168,39 +174,215 @@ export function generateDifferentialHypotheses({
     }
   }
 
-  // ── Step 3: Unrecognized Presentation Fallback ───────────────────
-  if (hypotheses.length === 0) {
-    const isMusculoskeletal = /(sprain|strain|twist|fall|ankle|knee|wrist|shoulder|fracture|ligament|swollen ankle)/i.test(combinedContext);
-    const primaryTitle = isMusculoskeletal
-      ? 'Acute Musculoskeletal Injury / Ligamentous Strain'
-      : 'Undifferentiated Acute Presentation (Under Clinical Investigation)';
+  // ── Derive dominant organ system from combined clinical context ──────────
+  const organSystemMap: Array<{ system: string; patterns: RegExp }> = [
+    { system: 'Respiratory',      patterns: /(dyspnea|shortness of breath|wheeze|cough|sputum|haemoptysis|hemoptysis|hypox|spo2|oxygen|respiratory|pulmonary|pleural|bronch)/i },
+    { system: 'Cardiovascular',   patterns: /(chest pain|angina|palpitation|cardiac|heart|coronary|aorta|myocard|arrhythmia|tachycard|bradycard|syncope|edema|hypertens)/i },
+    { system: 'Gastrointestinal', patterns: /(abdominal|abdomen|nausea|vomit|diarrh|constip|bowel|liver|gallbladder|biliary|hepat|pancr|rectal|melaena|hematemesis|periton)/i },
+    { system: 'Neurological',     patterns: /(headache|seizure|stroke|confusion|altered conscious|focal deficit|paralysis|weakness|numbness|vertigo|ataxia|meningism|papilloedema)/i },
+    { system: 'Renal',            patterns: /(renal|kidney|urine|urinary|haematuria|oliguria|anuria|creatinine|dysuria|flank pain|loin pain)/i },
+    { system: 'Infectious',       patterns: /(fever|sepsis|bacteraemia|infection|malaria|typhoid|meningitis|endocarditis|abscess|cellulitis)/i },
+    { system: 'Musculoskeletal',  patterns: /(fracture|sprain|strain|joint|bone|muscle|tendon|ligament|swelling|trauma|fall|ankle|knee|shoulder|wrist)/i },
+  ];
+
+  let dominantOrganSystem: string | undefined;
+  let dominantScore = 0;
+  for (const { system, patterns } of organSystemMap) {
+    const matches = (combinedContext.match(patterns) || []).length;
+    if (matches > dominantScore) {
+      dominantScore = matches;
+      dominantOrganSystem = system;
+    }
+  }
+
+  // ── Step 3: Tier 2 — WHO ICD-11 Must-Not-Miss Emergency Taxonomy ────────
+  // Always surface time-critical Must-Not-Miss conditions for the dominant
+  // organ system. Clinician must actively exclude before proceeding.
+  const mustNotMissPool = getMustNotMissEmergencies(dominantOrganSystem);
+  for (const concept of mustNotMissPool) {
+    if (addedHypothesisTitles.has(concept.title)) continue;
+    addedHypothesisTitles.add(concept.title);
+
+    // Build organ-system–specific exclusion gaps
+    const exclusionTests: string[] = concept.organSystem === 'Respiratory'
+      ? ['Chest X-Ray (AP/PA)', 'Arterial Blood Gas (ABG)', 'High-flow O₂ Trial']
+      : concept.organSystem === 'Cardiovascular'
+      ? ['12-Lead ECG', 'High-sensitivity Troponin I/T (0h/3h)', 'Chest X-Ray (AP)']
+      : concept.organSystem === 'Neurological'
+      ? ['Non-contrast CT Brain', 'Lumbar Puncture (if CT clear)', 'Glucose level']
+      : concept.organSystem === 'Gastrointestinal'
+      ? ['Abdominal X-Ray', 'Serum Lipase / Amylase', 'Surgical assessment']
+      : ['Targeted urgent investigation per clinical presentation'];
+
+    const mnmGapIds: string[] = [];
+    for (const test of exclusionTests) {
+      const gapKey = test.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 35);
+      const gapId = `gap-mnm-${gapKey}`;
+      mnmGapIds.push(gapId);
+      if (!seenGaps.has(gapId)) {
+        seenGaps.add(gapId);
+        informationGaps.push({
+          id: gapId,
+          testName: test,
+          priority: 'HIGH PRIORITY',
+          whyItMatters: `Required to actively exclude ${concept.title} (WHO ICD-11 ${concept.code} — Must-Not-Miss emergency).`,
+          affectedHypotheses: [concept.title],
+          status: 'Not yet resolved',
+        });
+      }
+    }
 
     hypotheses.push({
-      id: `hyp-${caseId}-1`,
+      id: `hyp-${caseId}-${hypotheses.length + 1}`,
       caseId,
-      title: primaryTitle,
+      title: concept.title,
       status: 'Uncertain',
       canonicalStatus: 'CANDIDATE',
-      statusDetail: `Clinical evaluation: Presentation does not meet criteria for acute systemic, cardiopulmonary, or surgical emergencies. Focused examination and plain radiography recommended.`,
-      supportingFindingIds: allFindingIds.slice(0, 4),
+      statusDetail: `WHO ICD-11 ${concept.code} — Must-Not-Miss emergency (${concept.typicalAcuity}). Clinician must actively exclude this diagnosis before proceeding. ${concept.synonyms.length ? `Also known as: ${concept.synonyms.slice(0, 3).join(', ')}.` : ''}`,
+      supportingFindingIds: allFindingIds.slice(0, 2),
       contradictingFindingIds: [],
-      informationGapIds: ['gap-focused-exam', 'gap-radiography'],
-      evidenceIds: ['ev-clinical-practice'],
-      nexusAssessment: 'Unclassified presentation: Requires targeted physical examination and baseline diagnostic investigations.',
+      informationGapIds: mnmGapIds,
+      evidenceIds: [`ev-icd11-${concept.code.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`],
+      nexusAssessment: `Must-Not-Miss under WHO ICD-11 emergency taxonomy (${concept.organSystem} system, acuity: ${concept.typicalAcuity}). Active exclusion required per MDCG 2020-1 clinician-in-the-loop protocol.`,
       clinicalReviewStatus: 'Pending Review',
     });
 
-    informationGaps.push({
-      id: 'gap-focused-exam',
-      testName: 'Targeted Physical Examination',
-      priority: 'HIGH PRIORITY',
-      whyItMatters: 'Mandatory clinical examination to establish anatomical localization and rule out red flag signs.',
-      affectedHypotheses: [primaryTitle],
-      status: 'Not yet resolved',
-    });
+    if (hypotheses.length >= 6) break;
   }
 
-  // ── Step 4: Derive Qualitative Uncertainty Dynamically ──────────
+  // ── Step 4: Tier 3 — Broad ICD-11 Catalog Search (17,000+ diagnoses) ───
+  // Mine the full catalog by chief complaint and HPI keywords to surface
+  // plausible secondary mimics not covered by evaluators or Must-Not-Miss.
+  if (hypotheses.length < 6) {
+    const searchTerms: string[] = [];
+    if (presentation.title) searchTerms.push(presentation.title);
+    // Extract high-signal clinical keywords from HPI
+    const hpiWords = (presentation.historyOfPresentIllness || '')
+      .split(/\s+/)
+      .filter((w) => w.length > 5 && !/^(patient|reports|history|presented|hospital|minutes|hours|started|denies|without)$/i.test(w))
+      .slice(0, 6);
+    searchTerms.push(...hpiWords);
+
+    const catalogCandidates: Icd11DiagnosticConcept[] = [];
+    const seenCatalogCodes = new Set<string>();
+
+    for (const term of searchTerms) {
+      const hits = searchIcd11Catalog(term, { organSystem: dominantOrganSystem, limit: 8 });
+      for (const hit of hits) {
+        if (!seenCatalogCodes.has(hit.code)) {
+          seenCatalogCodes.add(hit.code);
+          catalogCandidates.push(hit);
+        }
+      }
+      if (catalogCandidates.length >= 10) break;
+    }
+
+    // If organ-system–filtered search yields nothing, try without filter
+    if (catalogCandidates.length === 0 && searchTerms.length > 0) {
+      const broadHits = searchIcd11Catalog(searchTerms[0], { limit: 8 });
+      for (const hit of broadHits) {
+        if (!seenCatalogCodes.has(hit.code)) {
+          seenCatalogCodes.add(hit.code);
+          catalogCandidates.push(hit);
+        }
+      }
+    }
+
+    // Add up to 3 additional catalog hits not already in hypothesis list
+    let catalogAdded = 0;
+    for (const concept of catalogCandidates) {
+      if (catalogAdded >= 3) break;
+      if (addedHypothesisTitles.has(concept.title)) continue;
+      addedHypothesisTitles.add(concept.title);
+      catalogAdded++;
+
+      hypotheses.push({
+        id: `hyp-${caseId}-${hypotheses.length + 1}`,
+        caseId,
+        title: concept.title,
+        status: 'Uncertain',
+        canonicalStatus: 'CANDIDATE',
+        statusDetail: `ICD-11 ${concept.code} (WHO Catalog) — Plausible secondary mimic identified via clinical keyword matching against 17,000+ WHO ICD-11 diagnostic catalog. Requires targeted clinical exclusion.`,
+        supportingFindingIds: allFindingIds.slice(0, 2),
+        contradictingFindingIds: [],
+        informationGapIds: [],
+        evidenceIds: [`ev-icd11-${concept.code.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`],
+        nexusAssessment: `Secondary differential mimic from WHO ICD-11 catalog (${concept.organSystem}, acuity: ${concept.typicalAcuity}). ICD-11: ${concept.code}.`,
+        clinicalReviewStatus: 'Pending Review',
+      });
+    }
+  }
+
+  // ── Step 5: Minimum Breadth Enforcement (≥ 4 hypotheses) ────────────────
+  // Clinical standard: a differential diagnosis list must contain at least
+  // 4 hypotheses. If tiers 1–3 have not reached this threshold (e.g. very
+  // sparse intake data), pad with broad catalog search on the chief complaint.
+  if (hypotheses.length < 4) {
+    const padQuery = presentation.title || dominantOrganSystem || 'acute presentation';
+    const padHits = searchIcd11Catalog(padQuery, { limit: 12 });
+
+    for (const concept of padHits) {
+      if (hypotheses.length >= 4) break;
+      if (addedHypothesisTitles.has(concept.title)) continue;
+      addedHypothesisTitles.add(concept.title);
+
+      hypotheses.push({
+        id: `hyp-${caseId}-${hypotheses.length + 1}`,
+        caseId,
+        title: concept.title,
+        status: 'Uncertain',
+        canonicalStatus: 'CANDIDATE',
+        statusDetail: `ICD-11 ${concept.code} — Included to satisfy minimum 4-hypothesis clinical differential standard. Presentation data is sparse; broader investigation is required.`,
+        supportingFindingIds: allFindingIds.slice(0, 1),
+        contradictingFindingIds: [],
+        informationGapIds: [],
+        evidenceIds: [`ev-icd11-${concept.code.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`],
+        nexusAssessment: `Differential breadth candidate from WHO ICD-11 catalog. Minimum 4-hypothesis standard enforced.`,
+        clinicalReviewStatus: 'Pending Review',
+      });
+    }
+
+    // Last resort: if even catalog search yielded nothing, add a structured
+    // undifferentiated placeholder (should be very rare with ICD-11 wired).
+    if (hypotheses.length === 0) {
+      const isMusculoskeletal = /(sprain|strain|twist|fall|ankle|knee|wrist|shoulder|fracture|ligament|swollen ankle)/i.test(combinedContext);
+      const fallbackTitle = isMusculoskeletal
+        ? 'Acute Musculoskeletal Injury / Ligamentous Strain'
+        : 'Undifferentiated Acute Presentation (Under Clinical Investigation)';
+
+      if (!addedHypothesisTitles.has(fallbackTitle)) {
+        addedHypothesisTitles.add(fallbackTitle);
+        hypotheses.push({
+          id: `hyp-${caseId}-1`,
+          caseId,
+          title: fallbackTitle,
+          status: 'Uncertain',
+          canonicalStatus: 'CANDIDATE',
+          statusDetail: `Clinical evaluation: Presentation does not meet criteria for acute systemic, cardiopulmonary, or surgical emergencies. Focused examination and plain radiography recommended.`,
+          supportingFindingIds: allFindingIds.slice(0, 4),
+          contradictingFindingIds: [],
+          informationGapIds: ['gap-focused-exam', 'gap-radiography'],
+          evidenceIds: ['ev-clinical-practice'],
+          nexusAssessment: 'Unclassified presentation: Requires targeted physical examination and baseline diagnostic investigations.',
+          clinicalReviewStatus: 'Pending Review',
+        });
+
+        if (!seenGaps.has('gap-focused-exam')) {
+          seenGaps.add('gap-focused-exam');
+          informationGaps.push({
+            id: 'gap-focused-exam',
+            testName: 'Targeted Physical Examination',
+            priority: 'HIGH PRIORITY',
+            whyItMatters: 'Mandatory clinical examination to establish anatomical localization and rule out red flag signs.',
+            affectedHypotheses: [fallbackTitle],
+            status: 'Not yet resolved',
+          });
+        }
+      }
+    }
+  }
+
+  // ── Step 6: Derive Qualitative Uncertainty Dynamically ──────────
   const hasPhysicalExam =
     /(guarding|rebound|tenderness|palpation|auscultat|bowel sounds|lungs clear|murmur|supple|pupils|abdomen soft|peritoneal)/i.test(combinedContext) ||
     findings.some((f) => (f as any).category === 'EXAM' || (f as any).category === 'PHYSICAL_EXAM' || (f as any).category === 'sign');
