@@ -107,6 +107,120 @@ export const CLINICAL_KNOWLEDGE_NODES: Record<string, KnowledgeNode> = {
     synonyms: ['Valvular vegetation', 'Endocardial mass'],
     semanticCategory: 'Pathologic Finding',
   },
+
+  // ── RESPIRATORY & PULMONOLOGY MECHANISMS ──────────────────
+  'C0020440': {
+    cui: 'C0020440',
+    snomedCode: '386689009',
+    preferredTerm: 'Arterial Hypoxemia (SpO2 < 92%)',
+    nodeType: 'FINDING',
+    definition: 'Subnormal oxygenation of arterial blood resulting from ventilation-perfusion mismatch, diffusion impairment, or intrapulmonary shunt.',
+    synonyms: ['Hypoxia', 'Low oxygen saturation', 'Desaturation'],
+    semanticCategory: 'Pathologic Function',
+  },
+  'C0013404': {
+    cui: 'C0013404',
+    snomedCode: '267036007',
+    preferredTerm: 'Acute Dyspnea / Breathlessness',
+    nodeType: 'FINDING',
+    definition: 'Subjective sensation of uncomfortable breathing resulting from chemoreceptor and mechanoreceptor afferent drive.',
+    synonyms: ['Shortness of breath', 'Air hunger', 'Labored breathing'],
+    semanticCategory: 'Sign or Symptom',
+  },
+  'C0231835': {
+    cui: 'C0231835',
+    snomedCode: '271825005',
+    preferredTerm: 'Compensatory Tachypnea (RR > 20)',
+    nodeType: 'FINDING',
+    definition: 'Rapid respiratory rate driven by medullary response to hypercapnia, hypoxemia, or lung stretch receptors.',
+    synonyms: ['Rapid breathing', 'Tachypneic rate'],
+    semanticCategory: 'Pathologic Function',
+  },
+  'C0032285': {
+    cui: 'C0032285',
+    snomedCode: '385093006',
+    preferredTerm: 'Community-Acquired Pneumonia (CAP)',
+    nodeType: 'DISEASE_OR_SYNDROME',
+    definition: 'Acute infection of pulmonary parenchyma presenting with fever, cough, sputum, and alveolar consolidation.',
+    synonyms: ['Pneumonia', 'Bacterial lobar pneumonia', 'Lung consolidation'],
+    semanticCategory: 'Disease or Syndrome',
+  },
+  'C0034065': {
+    cui: 'C0034065',
+    snomedCode: '59282003',
+    preferredTerm: 'Acute Pulmonary Embolism (PE)',
+    nodeType: 'DISEASE_OR_SYNDROME',
+    definition: 'Obstruction of the pulmonary arterial bed by a dislodged thrombus originating from deep systemic veins.',
+    synonyms: ['PE', 'Pulmonary thromboembolism', 'Thromboembolic disease'],
+    semanticCategory: 'Disease or Syndrome',
+  },
+  'C0035222': {
+    cui: 'C0035222',
+    snomedCode: '67782005',
+    preferredTerm: 'Acute Respiratory Distress Syndrome (ARDS)',
+    nodeType: 'DISEASE_OR_SYNDROME',
+    definition: 'Diffuse inflammatory alveolar-capillary endothelial injury leading to non-cardiogenic pulmonary edema.',
+    synonyms: ['ARDS', 'Acute lung injury', 'Severe hypoxemic failure'],
+    semanticCategory: 'Disease or Syndrome',
+  },
+
+  // ── CARDIOVASCULAR & CORONARY MECHANISMS ───────────────────
+  'C0002962': {
+    cui: 'C0002962',
+    snomedCode: '29857009',
+    preferredTerm: 'Substernal Angina / Pleuritic Chest Pain',
+    nodeType: 'FINDING',
+    definition: 'Visceral chest discomfort resulting from myocardial ischemia or parietal pleural friction.',
+    synonyms: ['Chest pain', 'Angina', 'Precordial oppression'],
+    semanticCategory: 'Sign or Symptom',
+  },
+  'C0039231': {
+    cui: 'C0039231',
+    snomedCode: '89362005',
+    preferredTerm: 'Sinus Tachycardia (HR > 100)',
+    nodeType: 'FINDING',
+    definition: 'Autonomic compensatory chronotropic surge driven by sympathetic overdrive or right heart strain.',
+    synonyms: ['Tachycardia', 'Rapid pulse'],
+    semanticCategory: 'Sign or Symptom',
+  },
+  'C0027051_ACS': {
+    cui: 'C0027051_ACS',
+    snomedCode: '22298006',
+    preferredTerm: 'Acute Coronary Syndrome (ACS / MI)',
+    nodeType: 'DISEASE_OR_SYNDROME',
+    definition: 'Acute plaque disruption with overlying intracoronary thrombosis causing acute myocardial ischemia or necrosis.',
+    synonyms: ['Myocardial infarction', 'STEMI', 'NSTEMI', 'Unstable angina'],
+    semanticCategory: 'Disease or Syndrome',
+  },
+
+  // ── ABDOMINAL & SURGICAL MECHANISMS ─────────────────────────
+  'C0003615': {
+    cui: 'C0003615',
+    snomedCode: '74400008',
+    preferredTerm: 'Acute Appendicitis',
+    nodeType: 'DISEASE_OR_SYNDROME',
+    definition: 'Acute bacterial inflammation and intraluminal hypertension of the vermiform appendix.',
+    synonyms: ['Appendicitis', 'Suppurative appendicitis'],
+    semanticCategory: 'Disease or Syndrome',
+  },
+  'C0232490': {
+    cui: 'C0232490',
+    snomedCode: '878820003',
+    preferredTerm: 'Localized RLQ Tenderness & McBurney Sign',
+    nodeType: 'FINDING',
+    definition: 'Focal somatic pain elicited over the anatomical base of the appendix due to parietal peritoneal irritation.',
+    synonyms: ['McBurney point tenderness', 'Right lower quadrant pain'],
+    semanticCategory: 'Sign or Symptom',
+  },
+  'C0232494': {
+    cui: 'C0232494',
+    snomedCode: '86223008',
+    preferredTerm: 'Involuntary Peritoneal Guarding',
+    nodeType: 'FINDING',
+    definition: 'Reflexive abdominal wall spasm triggered by acute inflammation of the contiguous parietal peritoneum.',
+    synonyms: ['Peritoneal guarding', 'Abdominal rigidity'],
+    semanticCategory: 'Sign or Symptom',
+  },
 };
 
 export const CLINICAL_KNOWLEDGE_EDGES: KnowledgeEdge[] = [
@@ -172,6 +286,93 @@ export const CLINICAL_KNOWLEDGE_EDGES: KnowledgeEdge[] = [
     evidenceStrength: 'DEFINITIVE',
     clinicalMechanism: 'Bacterial endotoxins and peptidoglycans trigger macrophage release of endogenous pyrogens (IL-1, IL-6, TNF-alpha) resetting the hypothalamic setpoint.',
     referencePmids: ['24584284'],
+  },
+
+  // ── RESPIRATORY & PULMONARY EDGES ──
+  {
+    id: 'edge-resp-01',
+    sourceCui: 'C0020440', // Arterial Hypoxemia (SpO2 < 92%)
+    targetCui: 'C0231835', // Compensatory Tachypnea (RR > 20)
+    predicate: 'CAUSES',
+    evidenceStrength: 'DEFINITIVE',
+    clinicalMechanism: 'Carotid and aortic glomus chemoreceptors detect PaO2 drops below 60 mmHg, firing sinus nerve afferents to medullary dorsal respiratory groups.',
+    referencePmids: ['31082163', '28751892'],
+  },
+  {
+    id: 'edge-resp-02',
+    sourceCui: 'C0020440', // Arterial Hypoxemia (SpO2 < 92%)
+    targetCui: 'C0032285', // CAP
+    predicate: 'MANIFESTATION_OF',
+    evidenceStrength: 'DEFINITIVE',
+    clinicalMechanism: 'Purulent exudate filling alveoli generates extensive intrapulmonary shunting (V/Q = 0), precipitating hypoxemia in room air.',
+    referencePmids: ['31573350'],
+  },
+  {
+    id: 'edge-resp-03',
+    sourceCui: 'C0013404', // Acute Dyspnea
+    targetCui: 'C0032285', // CAP
+    predicate: 'MANIFESTATION_OF',
+    evidenceStrength: 'DEFINITIVE',
+    clinicalMechanism: 'Juxtacapillary (J) pulmonary receptor stimulation by alveolar inflammation evokes strong vagal dyspneic sensation.',
+    referencePmids: ['24103138'],
+  },
+  {
+    id: 'edge-resp-04',
+    sourceCui: 'C0034065', // Acute Pulmonary Embolism
+    targetCui: 'C0039231', // Sinus Tachycardia
+    predicate: 'CAUSES',
+    evidenceStrength: 'DEFINITIVE',
+    clinicalMechanism: 'Sudden increase in right ventricular afterload precipitates right heart strain, activating cardiac sympathetic mechanoreceptors.',
+    referencePmids: ['31484439'],
+  },
+  {
+    id: 'edge-resp-05',
+    sourceCui: 'C0034065', // Acute Pulmonary Embolism
+    targetCui: 'C0002962', // Substernal / Pleuritic Chest Pain
+    predicate: 'CAUSES',
+    evidenceStrength: 'DEFINITIVE',
+    clinicalMechanism: 'Peripheral pulmonary infarction irritates the overlying somatically innervated parietal pleura, producing sharp pleuritic pain.',
+    referencePmids: ['31484439'],
+  },
+  {
+    id: 'edge-resp-06',
+    sourceCui: 'C0020440', // Arterial Hypoxemia
+    targetCui: 'C0035222', // ARDS
+    predicate: 'MANIFESTATION_OF',
+    evidenceStrength: 'DEFINITIVE',
+    clinicalMechanism: 'Hyaline membrane formation and surfactant destruction cause profound refractory hypoxemia (PaO2/FiO2 ≤ 300 mmHg).',
+    referencePmids: ['22534570'],
+  },
+
+  // ── CARDIOVASCULAR EDGES ──
+  {
+    id: 'edge-cv-01',
+    sourceCui: 'C0002962', // Substernal Angina
+    targetCui: 'C0027051_ACS', // ACS
+    predicate: 'MANIFESTATION_OF',
+    evidenceStrength: 'DEFINITIVE',
+    clinicalMechanism: 'Severe acute subendocardial ischemia triggers release of adenosine, bradykinin, and protons stimulating cardiac visceral C-fibers.',
+    referencePmids: ['32896500'],
+  },
+
+  // ── ABDOMINAL EDGES ──
+  {
+    id: 'edge-abd-01',
+    sourceCui: 'C0232490', // McBurney Tenderness
+    targetCui: 'C0003615', // Acute Appendicitis
+    predicate: 'MANIFESTATION_OF',
+    evidenceStrength: 'DEFINITIVE',
+    clinicalMechanism: 'Transmural extension of inflammation to the parietal peritoneum over McBurney point activates somatic intercostal afferents (T10-L1).',
+    referencePmids: ['32664930'],
+  },
+  {
+    id: 'edge-abd-02',
+    sourceCui: 'C0232494', // Guarding
+    targetCui: 'C0003615', // Acute Appendicitis
+    predicate: 'MANIFESTATION_OF',
+    evidenceStrength: 'DEFINITIVE',
+    clinicalMechanism: 'Viscerosomatic reflex arch stimulates anterior abdominal wall musculature to contract involuntarily to splint inflamed peritoneum.',
+    referencePmids: ['32664930'],
   },
 ];
 

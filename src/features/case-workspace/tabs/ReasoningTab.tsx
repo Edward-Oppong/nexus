@@ -32,6 +32,7 @@ import { CanonicalFindingCategory } from '../../../domain/finding';
 import { NexusAssessmentPanel } from '../../../components/intelligence/NexusAssessmentPanel';
 import { computeHypothesisExplainability } from '../../../lib/intelligence/governance/explainability-engine';
 import { KnowledgeGraphDrawer } from '../../../components/clinical/KnowledgeGraphDrawer';
+import { InteractiveReasoningGraph } from '../../../components/clinical/InteractiveReasoningGraph';
 import { exportCaseToPdf } from '../../cases/services/pdf-export-service';
 
 export const ReasoningTab: React.FC = () => {
@@ -684,6 +685,24 @@ export const ReasoningTab: React.FC = () => {
             ))}
           </div>
         </section>
+      )}
+
+      {/* Phase 13/23: Interactive Closed-Loop Visual Reasoning DAG & XAI */}
+      {activeHypothesis && (
+        <InteractiveReasoningGraph
+          caseData={activeCase}
+          activeHypothesis={activeHypothesis}
+          onSelectHypothesis={setSelectedHypothesisId}
+          onRequestInvestigation={(testName) => {
+            const isImaging = /ct\b|x-ray|mri|echo|ultrasound|pocus|scan|radiograph/i.test(testName);
+            requestInvestigation(
+              testName,
+              isImaging ? 'Imaging' : 'Laboratory',
+              'Urgent',
+              `Targeted diagnostic confirmation for ${activeHypothesis.title}`
+            );
+          }}
+        />
       )}
 
       {/* Selected Hypothesis In-Depth Clinical Decomposition */}
