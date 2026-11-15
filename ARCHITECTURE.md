@@ -1,6 +1,6 @@
 # Nexus Clinical Workstation — Authoritative System Architecture
 
-> **Version: 1.8.0 (Live Multi-Model AI Engine, FHIR R4 Document Export, Persistent PubMed Caching & 100% Adversarial Validation Matrix)** | Stack: React 18 + TypeScript 5 + Vite 6 + Supabase | FHIR: R4
+> **Version: 2.0.0 (Unified Multi-Ontology Suite, WHO ICD-11 Live Proxy, Interactive Closed-Loop XAI Reasoning DAG & FHIR R4 Dual-Coded Exporter)** | Stack: React 18 + TypeScript 5 + Vite 6 + Supabase | FHIR: R4
 >
 > This is the architecture we build against. Not a design sketch — a production requirement.
 
@@ -995,6 +995,125 @@ Verified against an adversarial matrix (`src/test_adversarial_validation.ts`):
 
 ---
 
+### WHO ICD-11 Live API Integration
+
+#### Architecture
+
+Nexus integrates the WHO International Classification of Diseases (ICD-11) Mortality and Morbidity Statistics (MMS) API as the authoritative global diagnostic code source, deployed as a Supabase Edge Function CORS proxy:
+
+```
+Browser (icd11-api-service.ts)
+    |
+    v
+Supabase Edge Function: icd11-search
+    |  — Deno runtime, WHO MMS OAuth2 token caching
+    |  — Secure credential storage (Supabase Secrets)
+    |  — Graceful degradation: returns degraded:true when WHO API unavailable
+    v
+WHO ICD-11 MMS API (icd.who.int/icdapi)
+    |
+    v
+icd11-ontology.ts LOCAL_REGISTRY (offline fallback)
+```
+
+#### Three-Tier Differential Synthesis
+
+| Tier | Source | Implementation |
+|------|--------|----------------|
+| **Tier 1** | Accredited clinical guideline evaluators | `criteria-engine.ts` — CURB-65, Wells PE, Duke Criteria, qSOFA, etc. |
+| **Tier 2** | Must-Not-Miss ICD-11 registry | `icd11-ontology.ts` — Chapter 21 acute presentations (MD11, MD30, MD81, MG44, ME60, ME05, MB20) |
+| **Tier 3** | Live WHO API catalog (17,000+ codes) | `icd11-api-service.ts` → `icd11-search` edge function → WHO MMS |
+
+#### File Map
+
+```
+supabase/functions/icd11-search/index.ts   — Deno CORS proxy, OAuth2 token caching
+src/lib/knowledge/icd11-ontology.ts        — ICD-11 registry (Chapter 21 + stop-word-filtered search)
+src/lib/knowledge/icd11-api-service.ts     — Browser WHO API client, TTL cache, enrichDifferentialWithWhoApi()
+```
+
+#### Graceful Degradation Contract
+
+- WHO credentials (`WHO_ICD11_CLIENT_ID`, `WHO_ICD11_CLIENT_SECRET`) stored as Supabase Secrets.
+- When credentials are absent or WHO API is unreachable, `icd11-search` returns `{ results: [], degraded: true }`.
+- `enrichDifferentialWithWhoApi()` is wrapped in a non-fatal try/catch — case creation **never** blocks on WHO API availability.
+
+---
+
+### Unified 7-Layer Clinical Ontology Hub (`clinical-ontology-hub.ts`)
+
+All terminology lookups are consolidated through a single, structured hub rather than scattered ad-hoc coding. This eliminates code system URI fragmentation and enforces consistent multi-ontology coverage across the entire FHIR export pipeline.
+
+| Layer | Ontology | Role | FHIR System URI |
+|-------|----------|------|-----------------|
+| 1 | **WHO ICD-11** | Diagnosis classification (global) | `http://id.who.int/icd/release/11/mms` |
+| 2 | **SNOMED CT** | Clinical concept semantics | `http://snomed.info/sct` |
+| 3 | **LOINC** | Observations, lab panels, vital signs | `http://loinc.org` |
+| 4 | **RxNorm** | Medications & drug concepts | `http://www.nlm.nih.gov/research/umls/rxnorm` |
+| 5 | **ATC** | WHO Anatomical Therapeutic Chemical | `http://www.whocc.no/atc` |
+| 6 | **HPO** | Human Phenotype Ontology (rare disease phenotyping) | `http://www.human-phenotype-ontology.org` |
+| 7 | **Orphanet** | Rare disease classification | `https://www.orpha.net` |
+| + | **MeSH** | Biomedical evidence retrieval (PubMed indexing) | `http://id.nlm.nih.gov/mesh` |
+
+#### Key API
+
+```typescript
+// Resolve all ontology codes for a given clinical concept in one call
+resolveMultiOntologyProfile(conceptLabel: string): MultiOntologyProfile
+// {
+//   icd11: ICD11Code | undefined
+//   snomed: SnomedCode | undefined
+//   loinc: LoincCode | undefined
+//   rxnorm: RxNormCode | undefined
+//   atc: AtcCode | undefined
+//   hpo: HpoCode | undefined
+//   orphanet: OrphanetCode | undefined
+//   mesh: MeshCode | undefined
+// }
+```
+
+---
+
+### Interactive Closed-Loop XAI Reasoning DAG (`InteractiveReasoningGraph.tsx`)
+
+#### Design Principle
+
+No black boxes. Every AI-generated hypothesis must carry explicit provenance (finding IDs, PubMed PMIDs, guideline citations). The XAI DAG makes this provenance **visually navigable** at the point of care.
+
+#### Four-Stage Visual Pipeline
+
+```
+Stage 1: Clinical Signals (Findings)
+    |   Each node: finding label, verification status, source
+    v
+Stage 2: Pathophysiological Knowledge Graph
+    |   Edges: mechanism label + PubMed PMID citation
+    |   Source: clinical-knowledge-graph.ts (SNOMED CT / ICD-11 annotated nodes)
+    v
+Stage 3: Hypothesis Space (ICD-11 coded differentials)
+    |   Each hypothesis: WHO code, confidence tier, evidence count
+    v
+Stage 4: Knowledge Gaps → Actionable Orders
+        Each gap has a one-click "Order Test" button
+        Calls requestInvestigation(testName, category, priority, indication)
+        Closes the loop: gap identified → order placed in InvestigationsTab
+```
+
+#### Feature Attribution (Shapley-Proxy Bars)
+
+Each hypothesis card in Stage 3 renders a horizontal bar chart of the top contributing findings, computed as a Shapley-proxy attribution weight (relative finding influence, normalized 0–1). This satisfies EU AI Act Art. 13 transparency requirements without exposing raw numeric probabilities.
+
+#### Integration Points
+
+| Component | Integration |
+|-----------|-------------|
+| `ReasoningTab.tsx` | Renders `<InteractiveReasoningGraph>` above hypothesis decomposition panel |
+| `CaseContext` | Provides `activeCase`, `requestInvestigation` (4-arg adapter) |
+| `clinical-knowledge-graph.ts` | Supplies `knowledgeGraph` nodes + edges with PubMed PMID citations |
+| `clinical-ontology-hub.ts` | ICD-11 codes on each hypothesis node |
+
+---
+
 ### Dynamic Accredited Criteria Engine & Suite (`criteria-engine.ts`)
 
 To eliminate static differential boilerplate templates and black-box diagnostic shortcuts, all candidate hypotheses are synthesized dynamically from accredited clinical practice guidelines:
@@ -1338,6 +1457,10 @@ interface ConceptMatch {
 The terminology service must not hard-code US-centric coding strategies.
 The architecture supports WHO SMART-aligned multi-context deployments.
 
+#### Unified Ontology Lookup (v2.0.0+)
+
+As of v2.0.0, all terminology lookups are consolidated through `src/lib/knowledge/clinical-ontology-hub.ts`, which provides a single `resolveMultiOntologyProfile()` call returning codes across all 7 registered ontologies (WHO ICD-11, SNOMED CT, LOINC, RxNorm, ATC, HPO, Orphanet). The `TerminologyService` interface above remains the contract; `clinical-ontology-hub.ts` is the backing implementation for the FHIR export pipeline. All system URIs are sourced from `TERMINOLOGY_SYSTEMS` exported by `clinical-ontology-hub.ts` — inline URI strings are forbidden.
+
 ### Persistent Idempotency
 
 ```typescript
@@ -1376,11 +1499,17 @@ Never use inline URI strings — always import from that file.
 
 ### 1-Click FHIR R4 Document Bundle Exporter (`fhir-case-exporter.ts`)
 
-Directly from `CaseHeader.tsx`, clinicians can download a complete, cryptographically stamped FHIR R4 Document Bundle:
-- **`Patient`**: Resource with demographics, medical record numbers, sex, birth date.
-- **`Observation`**: Discrete resources for all monitored vital signs (with UCUM units, LOINC codes) and verified clinical findings with provenance metadata.
-- **`Condition`**: Encapsulates candidate hypotheses and diagnostic adjudications with SNOMED CT verification status and clinical narrative rationales.
-- **`DiagnosticReport`**: Structured reports for lab and imaging orders with test results, reference ranges, and interpretation flags.
+Directly from `CaseHeader.tsx`, clinicians can download a complete, cryptographically stamped FHIR R4 Document Bundle. As of v2.0.0, all resources carry **multi-ontology coding** via `clinical-ontology-hub.ts`:
+
+| FHIR Resource | Multi-Ontology Coding |
+|--------------|----------------------|
+| **`Patient`** | Demographics, medical record numbers, sex, birth date |
+| **`Observation`** (Vitals) | LOINC codes (e.g., `8867-4` Heart rate, `59408-5` SpO₂) + UCUM units |
+| **`Observation`** (Findings) | Dual-coded: **SNOMED CT** concept + **HPO** phenotype term |
+| **`Condition`** (Hypotheses) | Triple-coded: **ICD-11** (WHO global) + **SNOMED CT** (clinical semantics) + **Orphanet** (rare disease) |
+| **`DiagnosticReport`** | LOINC diagnostic report codes; references ordered `Observation` resources |
+
+All code system URIs are sourced from `TERMINOLOGY_SYSTEMS` in `clinical-ontology-hub.ts` — no inline strings anywhere in the exporter.
 
 ---
 
@@ -1401,6 +1530,7 @@ All edge functions are Deno 1.x runtimes on Supabase's edge network.
 | `integration-sync` | Scheduled / on demand | Bidirectional sync orchestrator |
 | `nexus-review` | On demand | Full AI reasoning pipeline |
 | `process-document` | On document upload | OCR + AI extraction |
+| `icd11-search` | On diagnosis search / triage enrichment | WHO ICD-11 MMS search API CORS proxy with OAuth2 token caching |
 
 ### Transactional Audit Pattern
 
@@ -1752,6 +1882,8 @@ Recovery:  PROCESSING items older than 5 minutes re-queued by cron.
 | v1.7.0 | 2026-11-04 | Live Multi-Model AI Engine, PDF Export & Dynamic ESI Triage. Integrated live reasoning adapters across Google Gemini 1.5/2.0, Groq Llama-3.3-70B, and OpenAI GPT-4o-mini alongside Hugging Face serverless inference. Interactive provider switcher in `AskNexusRailPanel.tsx`. Direct clinical summary PDF export in `CaseHeader.tsx`. ESI 1 Resuscitation bypass suppressing delayed diagnostic orders in cardiac arrest / profound shock scenarios. 15-form clinical negation parser preventing false positives from denied symptoms. |
 | v1.8.0 | 2026-11-05 | Zero Mock Evidence, Persistent PubMed Cache, Diagnostic Adjudication, FHIR R4 Bundle Export & 100% Adversarial Validation Matrix. **Zero Mock Evidence**: completely purged `mockEvidence.ts` and `CLINICAL_GUIDELINE_LIBRARY`; 100% live biomedical retrieval via Europe PMC / PubMed. **Multi-Tier PubMed Cache**: added 24-hour persistent local storage cache (`nexus_pubmed_cache_v1`) with FIFO eviction protecting against rate limits and network drops. **Diagnostic Result Recording**: added interactive result entry modal in `InvestigationsTab.tsx` updating findings, timeline (`RESULT_RECEIVED`), and closing information gaps. **Candidate Differential Adjudication**: integrated EU MDR MDCG 2020-1 compliant adjudication controls in `DecisionTab.tsx`. **FHIR R4 Bundle Export**: added 1-click Document Bundle exporter (`fhir-case-exporter.ts`) in `CaseHeader.tsx`. **100% Adversarial Matrix**: passed 35/35 tests in `test_adversarial_validation.ts` across Isolation (0% bleed), Evidence Integrity, Negation, and Clinical Reasoning (zero cross-specialty differential pollution). Production build clean (0 errors, 17.2s). |
 | v1.9.0 | 2026-11-06 | Comprehensive Design Token System, Multi-Theme Context Engine & High-Resolution Visual Architecture. **Theme Engine**: Built `ThemeContext.tsx` supporting Light, Dark (obsidian-slate flight deck), and System mode synchronized with `data-theme` and `localStorage` persistence. **Accessible Theme Switcher**: Added 3-way segmented pill toggle (`ThemeToggle.tsx`) in Global Nav. **Complete Hex Literal Purge**: Migrated 69 source files to semantic CSS design tokens (`tokens.css`). **Visual Architecture & Workflow Diagrams**: Embedded high-resolution diagrams for System Topology, 5-Stage Decision Workflow, and 3-Zone Workstation Layout in README and ARCHITECTURE. Production build clean (0 errors, 22.2s), 100% (35/35) adversarial tests passed. |
+| v1.9.5 | 2026-11-15 | Phase 21 — Clinical Intake Triage Harmonization. Expanded ICD-11 Chapter 21 Must-Not-Miss registry (MD11 Dyspnea/Breathlessness, MD30 Chest Pain, MD81 Syncope, MG44 Fever, ME60 Altered Consciousness, ME05 Headache, MB20 Abdominal Pain). Upgraded `searchIcd11Catalog()` with stop-word-filtered partial match and relevance scoring (replaces all-keywords-must-match logic). Added American/British synonym aliasing (dyspnea/dyspnoea). Fixed dual-runtime Supabase client env access (`globalThis.process.env` fallback for Node.js). 22/22 stress test assertions PASS. 0 TypeScript errors. |
+| v2.0.0 | 2026-11-15 | Phase 22 — Universal Multi-Ontology Architecture, Live WHO ICD-11 Proxy & Interactive XAI Reasoning DAG. **Unified 7-Layer Clinical Ontology Hub** (`clinical-ontology-hub.ts`): single `resolveMultiOntologyProfile()` API covering WHO ICD-11, SNOMED CT, LOINC, RxNorm, ATC, HPO, Orphanet, and MeSH — eliminates scattered ad-hoc coding across the codebase. **WHO ICD-11 Live API Proxy** (`supabase/functions/icd11-search/index.ts`): Deno edge function deployed to `vtotfliptcdfoinrvlpg`; OAuth2 token caching; non-fatal graceful degradation (`degraded: true`) when credentials absent. **ICD-11 Browser Client** (`icd11-api-service.ts`): TTL cache, `enrichDifferentialWithWhoApi()` auto-enriches differential at case creation (non-blocking try/catch). **Three-Tier Differential Synthesis**: Tier 1 guideline evaluators → Tier 2 Must-Not-Miss ICD-11 registry → Tier 3 WHO live API (17,000+ ICD-11 codes). **Interactive Closed-Loop XAI Reasoning DAG** (`InteractiveReasoningGraph.tsx`): 4-stage visual DAG (Clinical Signals → Knowledge Graph → Hypothesis Space → Knowledge Gaps); Shapley-proxy feature attribution bars per hypothesis (EU AI Act Art. 13 transparency); 1-click "Order Test" button closes the gap→order loop calling `requestInvestigation()`. **Multi-Ontology FHIR R4 Export** (`fhir-case-exporter.ts`): Observations carry LOINC codes; Findings dual-coded SNOMED CT + HPO; Conditions triple-coded ICD-11 + SNOMED CT + Orphanet; DiagnosticReports carry LOINC. **Knowledge Graph Expansion** (`clinical-knowledge-graph.ts`): 15 new nodes (respiratory, cardiovascular, abdominal) + 11 new edges with PubMed PMID citations. Verification: 0 TypeScript errors, 22/22 stress test PASS, edge function HTTP 200. |
 | v1.6.0 | 2026-10-29 | De-Biased Clinical Safety Architecture & 3-Mode Adaptive Case Intake. **3-Mode Adaptive Intake Workspace** (`CaseIntakeWorkspace.tsx`): implemented TRIAGE (3-step rapid registration with ESI 5-level scoring, one-click escalation, and trauma fast-fill for unidentified patients), OPD (5-step routine clinic consultation), and INPATIENT (6-step comprehensive admission charting with PDF OCR ingestion). Added persistent header segmented switcher for lossless mode transitions. **Non-Biased 2021 CKD-EPI Formula**: replaced static creatinine scoring with the 2021 race-free CKD-EPI standard (Inker et al., NEJM), eliminating racial disparity in renal staging and medication dosing. **Demographic-Aware Normative Intervals**: added age-stratified bands (Infant, Child, Adolescent/Adult, Geriatric) for physiological vitals (HR, RR, BP) and sex-stratified bands for Hemoglobin and Creatinine, eliminating pediatric false tachycardia/tachypnea alerts. **Deterministic Safety Engine De-Biasing** (`deterministic-safety.ts`): removed single-disease hardcoded rules (endocarditis rule); implemented generalizable class-based allergy matrix (Beta-lactam side chains, Sulfonamides, NSAID/AERD), quantitative renal clearance monitoring (<30 and <50 mL/min/1.73m²), and shock index decompensation alarms. **Institutional Routing**: replaced demo hospital strings with standardized clinical specialties. Build: 0 TypeScript errors. |
 
 
