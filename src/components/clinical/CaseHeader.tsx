@@ -21,6 +21,9 @@ import { offlineSyncEngine } from '../../lib/interoperability/advanced/offline-s
 import { ACTIVE_COLLABORATIVE_REVIEWERS } from '../../lib/persistence/realtime-collaboration';
 import { exportCaseToPdf } from '../../features/cases/services/pdf-export-service';
 import { exportCaseToFhirR4Bundle, downloadFhirBundle } from '../../lib/interoperability/fhir/fhir-case-exporter';
+import { SoapNoteExportModal } from './SoapNoteExportModal';
+import { SaMdDossierModal } from './SaMdDossierModal';
+import { ShieldCheck, Zap } from 'lucide-react';
 
 export const CaseHeader: React.FC = () => {
   const { activeCase, setActiveView, setActiveCaseSubTab, deleteCase } = useCase();
@@ -30,6 +33,8 @@ export const CaseHeader: React.FC = () => {
   const [networkStatus, setNetworkStatus] = useState(() => offlineSyncEngine.getStatus());
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showSoapModal, setShowSoapModal] = useState(false);
+  const [showSaMdModal, setShowSaMdModal] = useState(false);
 
   useEffect(() => {
     return offlineSyncEngine.subscribeNetworkStatus(setNetworkStatus);
@@ -265,6 +270,42 @@ export const CaseHeader: React.FC = () => {
           </button>
 
           <button
+            onClick={() => setShowSoapModal(true)}
+            className="btn btn-sm"
+            title="1-Click SOAP Progress Note & Discharge Generator (Saves ~14.5 mins)"
+            style={{
+              border: '1px solid var(--border-medium)',
+              background: 'var(--bg-surface)',
+              color: 'var(--accent-primary)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              fontWeight: 600,
+            }}
+          >
+            <FileText size={13} /> SOAP Note
+          </button>
+
+          <button
+            onClick={() => setShowSaMdModal(true)}
+            className="btn btn-sm"
+            title="View FDA Non-Device CDS Evaluation, MDCG 2021-6 Compliance & Hospital CFO ROI"
+            style={{
+              border: '1px solid var(--border-medium)',
+              background: 'var(--bg-surface)',
+              color: 'var(--status-success)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              fontWeight: 600,
+            }}
+          >
+            <ShieldCheck size={13} /> SaMD & ROI
+          </button>
+
+          <button
             onClick={() => setShowDeleteConfirm(true)}
             className="btn btn-sm btn-danger"
             title="Delete this clinical case"
@@ -476,6 +517,22 @@ export const CaseHeader: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* 1-Click SOAP Clinical Progress Note Modal */}
+      <SoapNoteExportModal
+        isOpen={showSoapModal}
+        onClose={() => setShowSoapModal(false)}
+        caseData={activeCase}
+      />
+
+      {/* SaMD Regulatory Dossier & Hospital CFO ROI Modal */}
+      <SaMdDossierModal
+        isOpen={showSaMdModal}
+        onClose={() => setShowSaMdModal(false)}
+        caseId={id}
+        primaryDiagnosisTitle={activeCase.hypotheses?.[0]?.title}
+        findings={(activeCase.findings || []).map((f) => f.label || f.id)}
+      />
     </header>
   );
 };

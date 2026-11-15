@@ -21,6 +21,7 @@ import {
 } from '../types/intake';
 import { checkDuplicatePatient } from '../services/create-patient-case';
 import { runDeterministicSafetyChecks } from '../services/deterministic-safety';
+import { ClinicalSanitizer } from '../../../lib/knowledge/clinical-sanitizer';
 import {
   User,
   FileText,
@@ -1609,9 +1610,35 @@ export const CaseIntakeWorkspace: React.FC = () => {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                    History of Present Illness (HPI)
-                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      History of Present Illness (HPI)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!draft.presentation.historyOfPresentIllness) return;
+                        const res = ClinicalSanitizer.sanitize(draft.presentation.historyOfPresentIllness);
+                        setDraft((p) => ({
+                          ...p,
+                          presentation: { ...p.presentation, historyOfPresentIllness: res.expandedText },
+                        }));
+                      }}
+                      className="btn btn-xs"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '11px',
+                        color: 'var(--accent-primary)',
+                        border: '1px solid var(--border-medium)',
+                        background: 'var(--bg-surface)',
+                      }}
+                      title="Expand hospital shorthand acronyms (c/o, CP, SOB, NAD, etc.) and clean text"
+                    >
+                      <Sparkles size={11} /> Expand Clinical Shorthand
+                    </button>
+                  </div>
                   <textarea
                     rows={4}
                     value={draft.presentation.historyOfPresentIllness}

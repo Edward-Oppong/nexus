@@ -33,6 +33,7 @@ import { NexusAssessmentPanel } from '../../../components/intelligence/NexusAsse
 import { computeHypothesisExplainability } from '../../../lib/intelligence/governance/explainability-engine';
 import { KnowledgeGraphDrawer } from '../../../components/clinical/KnowledgeGraphDrawer';
 import { InteractiveReasoningGraph } from '../../../components/clinical/InteractiveReasoningGraph';
+import { AntiAnchoringPanel } from '../../../components/clinical/AntiAnchoringPanel';
 import { exportCaseToPdf } from '../../cases/services/pdf-export-service';
 
 export const ReasoningTab: React.FC = () => {
@@ -700,6 +701,29 @@ export const ReasoningTab: React.FC = () => {
               isImaging ? 'Imaging' : 'Laboratory',
               'Urgent',
               `Targeted diagnostic confirmation for ${activeHypothesis.title}`
+            );
+          }}
+        />
+      )}
+
+      {/* Pillar 2: "Devil's Advocate" Anti-Anchoring & Lethal Mimic Exclusion Gate */}
+      {activeHypothesis && (
+        <AntiAnchoringPanel
+          caseId={activeCase.overview?.id || 'CASE-CURRENT'}
+          primaryHypothesisTitle={activeHypothesis.title}
+          chiefComplaint={activeCase.chiefComplaint || 'Acute clinical evaluation'}
+          findings={findings.map((f) => f.label || f.id)}
+          vitals={Object.fromEntries(
+            (activeCase.vitalSigns || []).map((v) => [v.parameter, parseFloat(v.value) || 0])
+          )}
+          existingOrders={(activeCase.investigations || []).map((inv) => inv.testName || inv.id)}
+          onRequestExclusionTest={(testName, mimicName) => {
+            const isImaging = /ct\b|x-ray|mri|echo|ultrasound|pocus|scan|radiograph/i.test(testName);
+            requestInvestigation(
+              testName,
+              isImaging ? 'Imaging' : 'Laboratory',
+              'Stat',
+              `Must-Not-Miss lethal mimic exclusion protocol for ${mimicName}`
             );
           }}
         />
