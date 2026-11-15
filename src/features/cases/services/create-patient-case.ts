@@ -16,6 +16,7 @@ import { runDeterministicSafetyChecks } from './deterministic-safety';
 import { evaluateCriteria, evaluateOptimalCriteria } from './criteria-engine';
 import { parseDelimitedList } from './clinical-knowledge';
 import { generateDifferentialHypotheses } from './differential-generator';
+import { enrichDifferentialWithWhoApi } from '../../../lib/knowledge/icd11-api-service';
 
 export interface CreatePatientCaseResult {
   success: boolean;

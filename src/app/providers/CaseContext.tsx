@@ -34,6 +34,7 @@ import {
 import { runNexusAnalysis, AnalysisStageInfo } from '../../lib/intelligence/reasoning-orchestrator';
 import { testProvider, getDefaultReasoningProvider } from '../../lib/intelligence/reasoning-provider';
 import { generateDifferentialHypotheses } from '../../features/cases/services/differential-generator';
+import { enrichDifferentialWithWhoApi } from '../../lib/knowledge/icd11-api-service';
 import { IntakeObservationInput } from '../../features/cases/types/intake';
 import { getCaseDetail } from '../../features/cases/api/getCaseDetail';
 import { deleteCase as deleteCaseApi } from '../../features/cases/api/deleteCase';
@@ -640,7 +641,50 @@ export const CaseProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, error: result.error };
     }
 
-    const newFullCase = result.fullCase;
+    let newFullCase = result.fullCase;
+
+    // ── WHO ICD-11 Live API Enrichment ────────────────────────────
+    // Augment differential hypotheses with live WHO ICD-11 catalog
+    // results (17,000+ diagnoses) asynchronously, before persisting
+    // the case into state. Runs for both Data Record and Nexus Analysis
+    // paths — no extra latency is added to the Nexus Analysis path
+    // since it runs before the analysis anyway.
+    try {
+      const existingTitles = new Set(newFullCase.hypotheses.map((h) => h.title));
+      const existingGapIds = new Set(newFullCase.informationGaps.map((g) => g.id));
+      const existingFindingIds = newFullCase.findings.map((f) => f.id);
+
+      const enrichment = await enrichDifferentialWithWhoApi({
+        caseId: result.caseId,
+        chiefComplaint: newFullCase.chiefComplaint || '',
+        existingHypothesisTitles: existingTitles,
+        existingGapIds,
+        dominantOrganSystem: undefined, // auto-detected inside service
+        existingFindingIds,
+        maxNewHypotheses: 3,
+      });
+
+      if (enrichment.addedHypotheses.length > 0) {
+        const enrichedHypotheses = [...newFullCase.hypotheses, ...enrichment.addedHypotheses];
+        const enrichedGaps = [...newFullCase.informationGaps, ...enrichment.addedGaps];
+        newFullCase = {
+          ...newFullCase,
+          hypotheses: enrichedHypotheses,
+          informationGaps: enrichedGaps,
+          overview: {
+            ...newFullCase.overview,
+            hypothesesCount: enrichedHypotheses.length,
+            gapsCount: enrichedGaps.length,
+          },
+        };
+        console.info(
+          `[WHO ICD-11] Enriched differential: +${enrichment.addedHypotheses.length} hypothesis(es) from ${enrichment.source} (${enrichment.apiStatus})`
+        );
+      }
+    } catch (enrichErr) {
+      // Non-fatal: enrichment failure must never block case creation
+      console.warn('[WHO ICD-11] Enrichment skipped (non-fatal):', enrichErr);
+    }
 
     // Un-suppress from localStorage if previously deleted
     try {
