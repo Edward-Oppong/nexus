@@ -22,6 +22,7 @@ import {
 import { checkDuplicatePatient } from '../services/create-patient-case';
 import { runDeterministicSafetyChecks } from '../services/deterministic-safety';
 import { ClinicalSanitizer } from '../../../lib/knowledge/clinical-sanitizer';
+import { BedsideVoiceScribeModal } from '../../../components/clinical/BedsideVoiceScribeModal';
 import {
   User,
   FileText,
@@ -50,6 +51,7 @@ import {
   ClipboardList,
   Printer,
   Clock,
+  Mic,
 } from 'lucide-react';
 import {
   extractClinicalDataFromFile,
@@ -326,6 +328,7 @@ export const CaseIntakeWorkspace: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [isExtractingPdf, setIsExtractingPdf] = useState(false);
+  const [showVoiceScribeModal, setShowVoiceScribeModal] = useState(false);
   const [pdfExtractionError, setPdfExtractionError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -1614,30 +1617,48 @@ export const CaseIntakeWorkspace: React.FC = () => {
                     <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
                       History of Present Illness (HPI)
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!draft.presentation.historyOfPresentIllness) return;
-                        const res = ClinicalSanitizer.sanitize(draft.presentation.historyOfPresentIllness);
-                        setDraft((p) => ({
-                          ...p,
-                          presentation: { ...p.presentation, historyOfPresentIllness: res.expandedText },
-                        }));
-                      }}
-                      className="btn btn-xs"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '11px',
-                        color: 'var(--accent-primary)',
-                        border: '1px solid var(--border-medium)',
-                        background: 'var(--bg-surface)',
-                      }}
-                      title="Expand hospital shorthand acronyms (c/o, CP, SOB, NAD, etc.) and clean text"
-                    >
-                      <Sparkles size={11} /> Expand Clinical Shorthand
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setShowVoiceScribeModal(true)}
+                        className="btn btn-xs btn-primary"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                        }}
+                        title="Open ambient bedside voice scribe to dictate patient chart"
+                      >
+                        <Mic size={11} /> Bedside Voice Scribe
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!draft.presentation.historyOfPresentIllness) return;
+                          const res = ClinicalSanitizer.sanitize(draft.presentation.historyOfPresentIllness);
+                          setDraft((p) => ({
+                            ...p,
+                            presentation: { ...p.presentation, historyOfPresentIllness: res.expandedText },
+                          }));
+                        }}
+                        className="btn btn-xs"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '11px',
+                          color: 'var(--accent-primary)',
+                          border: '1px solid var(--border-medium)',
+                          background: 'var(--bg-surface)',
+                        }}
+                        title="Expand hospital shorthand acronyms (c/o, CP, SOB, NAD, etc.) and clean text"
+                      >
+                        <Sparkles size={11} /> Expand Shorthand
+                      </button>
+                    </div>
                   </div>
                   <textarea
                     rows={4}
@@ -3051,6 +3072,25 @@ export const CaseIntakeWorkspace: React.FC = () => {
           </div>
         </aside>
       </div>
+
+      {/* Ambient Bedside Voice-to-SOAP Scribe Modal */}
+      <BedsideVoiceScribeModal
+        isOpen={showVoiceScribeModal}
+        onClose={() => setShowVoiceScribeModal(false)}
+        onInsertToChart={(transcriptText) => {
+          setDraft((p) => ({
+            ...p,
+            presentation: {
+              ...p.presentation,
+              historyOfPresentIllness: p.presentation.historyOfPresentIllness
+                ? `${p.presentation.historyOfPresentIllness}\n\n[Bedside Dictation]: ${transcriptText}`
+                : transcriptText,
+            },
+          }));
+        }}
+        patientName={`${draft.patient.givenName} ${draft.patient.familyName || ''}`.trim() || 'Bedside Patient'}
+        mrn={draft.patient.externalPatientId || 'MRN-AUTO'}
+      />
     </div>
   );
 };

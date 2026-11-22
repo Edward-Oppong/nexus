@@ -23,7 +23,9 @@ import { exportCaseToPdf } from '../../features/cases/services/pdf-export-servic
 import { exportCaseToFhirR4Bundle, downloadFhirBundle } from '../../lib/interoperability/fhir/fhir-case-exporter';
 import { SoapNoteExportModal } from './SoapNoteExportModal';
 import { SaMdDossierModal } from './SaMdDossierModal';
-import { ShieldCheck, Zap } from 'lucide-react';
+import { BedsideVoiceScribeModal } from './BedsideVoiceScribeModal';
+import { MultiModelConsensusModal } from './MultiModelConsensusModal';
+import { ShieldCheck, Zap, Mic, BrainCircuit } from 'lucide-react';
 
 export const CaseHeader: React.FC = () => {
   const { activeCase, setActiveView, setActiveCaseSubTab, deleteCase } = useCase();
@@ -35,6 +37,8 @@ export const CaseHeader: React.FC = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [showSoapModal, setShowSoapModal] = useState(false);
   const [showSaMdModal, setShowSaMdModal] = useState(false);
+  const [showVoiceScribeModal, setShowVoiceScribeModal] = useState(false);
+  const [showConsensusModal, setShowConsensusModal] = useState(false);
 
   useEffect(() => {
     return offlineSyncEngine.subscribeNetworkStatus(setNetworkStatus);
@@ -288,6 +292,42 @@ export const CaseHeader: React.FC = () => {
           </button>
 
           <button
+            onClick={() => setShowVoiceScribeModal(true)}
+            className="btn btn-sm"
+            title="Ambient Bedside Voice-to-SOAP Scribe (Talk naturally at bedside)"
+            style={{
+              border: '1px solid var(--accent-subtle)',
+              background: 'var(--bg-surface)',
+              color: 'var(--accent-text)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              fontWeight: 600,
+            }}
+          >
+            <Mic size={13} /> Voice Scribe
+          </button>
+
+          <button
+            onClick={() => setShowConsensusModal(true)}
+            className="btn btn-sm"
+            title="Multi-Model Frontier Consensus Arena (Gemini vs. Groq vs. OpenAI)"
+            style={{
+              border: '1px solid var(--border-medium)',
+              background: 'var(--bg-surface)',
+              color: 'var(--accent-primary)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              fontWeight: 600,
+            }}
+          >
+            <BrainCircuit size={13} /> Model Arena
+          </button>
+
+          <button
             onClick={() => setShowSaMdModal(true)}
             className="btn btn-sm"
             title="View FDA Non-Device CDS Evaluation, MDCG 2021-6 Compliance & Hospital CFO ROI"
@@ -532,6 +572,21 @@ export const CaseHeader: React.FC = () => {
         caseId={id}
         primaryDiagnosisTitle={activeCase.hypotheses?.[0]?.title}
         findings={(activeCase.findings || []).map((f) => f.label || f.id)}
+      />
+
+      {/* Ambient Bedside Voice-to-SOAP Scribe Modal */}
+      <BedsideVoiceScribeModal
+        isOpen={showVoiceScribeModal}
+        onClose={() => setShowVoiceScribeModal(false)}
+        patientName={activeCase.overview?.patient?.syntheticIdentifier}
+        mrn={id}
+      />
+
+      {/* Multi-Model Frontier Consensus Arena Modal */}
+      <MultiModelConsensusModal
+        isOpen={showConsensusModal}
+        onClose={() => setShowConsensusModal(false)}
+        caseData={activeCase}
       />
     </header>
   );
