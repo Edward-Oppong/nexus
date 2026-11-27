@@ -1,7 +1,7 @@
 # Nexus Clinical Workstation
 
 > **An AI-augmented clinical reasoning workstation for structured diagnostic decision support.**
-> **Version 2.2.0 (Ambient Bedside Voice-to-SOAP Scribe, Multi-Model Frontier Consensus Arena, 5-Pillar Defense Suite & XAI DAG)**
+> **Version 3.0.0 (Data-Driven KB Clinical Reasoning Engine, De-Biased Anti-Anchoring & 120-Case Multi-Domain Validation)**
 
 Nexus is a structured clinical reasoning environment — not an AI chatbot, not a diagnosis engine. It supports clinicians in gathering, organising, and evaluating clinical evidence, while ensuring all AI-generated content is explicitly flagged and requires human review before any clinical decision is made.
 
@@ -933,6 +933,13 @@ Duplicate imports are safely skipped.
 - [x] Workstation UI Integration: Added Voice Scribe and Model Arena buttons to `CaseHeader.tsx` and bedside voice dictation to `CaseIntakeWorkspace.tsx`.
 - [x] Clinical Pilot Execution Pack: Standardized IRB-exempt QI protocol (`CLINICAL_PILOT_PROTOCOL.md`) and 15-minute pocket guide (`CLINICAL_PILOT_QUICKSTART_GUIDE.md`) with 10-patient acute admission benchmark (`run_retrospective_pilot_benchmark.ts`).
 - [x] Advanced Capabilities Verification: Passed 8/8 assertions in `test_advanced_capabilities.ts`, 26/26 in `test_clinical_defense_pillars.ts`, 0 TypeScript errors.
+
+### Phase 25 — Data-Driven Knowledge-Base Reasoning Engine & 120-Case Domain Validation (v3.0.0)
+- [x] Zero-Hardcoded-Disease Reasoning Pipeline: Replaced hardcoded disease `if/else` blocks in `reasoning-provider.ts` with `extractFeatures()` (`feature-extractor.ts`) → `runKbReasoningEngine()` (`kb-reasoning-engine.ts`) over pure-data entries in `clinical-disease-kb.ts` (26 disease entries).
+- [x] Data-Driven Anti-Anchoring & Vital Discordance (`anti-anchoring-kb.ts` & `anti-anchoring-engine.ts`): Moved lethal mimic and anchoring challenge rules to pure KB data and added disease-agnostic vital-sign discordance checks (`SBP < 90`, `Shock Index > 1.0`, `SpO2 < 92%`, `RR >= 24`).
+- [x] 24-Case Multi-Specialty Stress Test (`stress_test_differential_diagnosis.ts`): **24/24 (100.0%) Top-1**, **24/24 (100.0%) Unified**, **24/24 (100.0%) Hallucination Guard**.
+- [x] 120-Case Feature-Domain Stress Test (`stress_test_15_per_feature.ts`, 15 cases × 8 domains): **115/120 (95.8%) Top-1**, **116/120 (96.7%) Unified**, **120/120 (100.0%) Negation/Trap Guard**, avg latency `3.69 ms/case` (`15/15` Cardiovascular, `15/15` GI/Surgery, `15/15` Renal & Metabolic, `15/15` OB/Allergy/Resus, `15/15` Negation & Traps, `14/15` Top-1 / `15/15` Unified Neurology, `13/15` Pulmonary, `13/15` ID & Sepsis). Supports targeted runs via `--domain=<name>`.
+- [x] Full Regression Verification: **0 TypeScript errors**, **35/35 (100%)** in `test_adversarial_validation.ts`, **26/26 (100%)** in `test_clinical_defense_pillars.ts`, **8/8 (100%)** in `test_advanced_capabilities.ts`, and **9/10 (90.0%)** Concordance / **10/10** Mimics / **10/10** FHIR R4 in `run_retrospective_pilot_benchmark.ts`.
 
 ---
 
