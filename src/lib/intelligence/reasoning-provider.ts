@@ -99,6 +99,18 @@ function isAffirmativelyPresent(text: string, kw: string): boolean {
     const kwIndex = lower.indexOf(kwLower, searchFrom);
     if (kwIndex === -1) return false;
 
+    // Require start word boundary so substrings like "af" inside "after" or "africa" do not false-match.
+    // For short acronyms (<= 3 chars), require end word boundary as well.
+    const charBefore = kwIndex > 0 ? lower[kwIndex - 1] : ' ';
+    const charAfter = kwIndex + kwLower.length < lower.length ? lower[kwIndex + kwLower.length] : ' ';
+    const validStart = !/[a-z0-9]/.test(charBefore);
+    const validEnd = kwLower.length > 3 || !/[a-z0-9]/.test(charAfter);
+
+    if (!validStart || !validEnd) {
+      searchFrom = kwIndex + 1;
+      continue;
+    }
+
     // Check window before keyword (up to 80 chars) for negation (supports lists like "denies chest pain, fever, cough")
     const prefix = lower.slice(Math.max(0, kwIndex - 80), kwIndex);
     const hasNegationPrefix = /\b(no|not|denies|denied|without|negative\s+for|absence\s+of|nil|rules?\s+out|free\s+of|unremarkable\s+for)\s+([^.;]{0,80})$/i.test(prefix);
@@ -818,6 +830,184 @@ export class AutonomousClinicalProvider implements ReasoningProvider {
           'Serum lipase / amylase level quantification (>3x upper limit of normal)',
           'Abdominal ultrasound to evaluate for biliary cholelithiasis and choledocholithiasis',
           'Serum calcium and triglyceride levels for etiology workup',
+        ],
+        evidenceSourceIds: [],
+      });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // 8B. Acute Cholecystitis / Biliary Pathology (Tokyo TG18)
+    // ──────────────────────────────────────────────────────────
+    const choleFindingIds = matchFindings([
+      'murphy', 'ruq', 'right upper quadrant', 'cholecystitis', 'gallbladder', 'biliary', 'fatty meal', 'right scapula',
+    ]);
+    const hasNegativeBiliaryUs = hasFeature(['normal gallbladder', 'thin-walled gallbladder', 'no gallstones', 'no cholecystitis']);
+    if (choleFindingIds.length > 0 && !hasNegativeBiliaryUs) {
+      let choleScore = 11 + choleFindingIds.length * 3;
+      if (hasFever) choleScore += 3;
+      if (hasNeutrophilicLeukocytosis || liverLabIds.length > 0) choleScore += 3;
+      candidates.push({
+        label: 'Acute Cholecystitis',
+        status: choleFindingIds.length >= 2 || hasFever ? 'Supported' : 'Uncertain',
+        score: choleScore,
+        rationale:
+          'Right upper quadrant pain, positive Murphy sign, and/or post-prandial biliary symptoms consistent with Tokyo Guidelines TG18 criteria for acute cholecystitis.',
+        supportingFindingIds: [...choleFindingIds, ...fevFindingIds, ...liverLabIds].slice(0, 5),
+        contradictingFindingIds: [],
+        missingInformation: [
+          'Right upper quadrant abdominal ultrasound (gallbladder wall thickening, pericholecystic fluid, sonographic Murphy sign)',
+          'Liver function panel (bilirubin, ALP, AST, ALT) and serum lipase',
+        ],
+        evidenceSourceIds: [],
+      });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // 8C. Acute Aortic Dissection (ESC / AHA Aortic Guidelines)
+    // ──────────────────────────────────────────────────────────
+    const dissectionFindingIds = matchFindings([
+      'tearing', 'ripping', 'interscapular', 'pulse deficit', 'bp differential',
+      'blood pressure differential', 'widened mediastinum', 'aortic dissection',
+    ]);
+    const hasArmBpDifferential = /\b(right arm\s+\d+.*left arm\s+\d+|left arm\s+\d+.*right arm\s+\d+)\b/i.test(fullCaseContext);
+    if (dissectionFindingIds.length > 0 || hasArmBpDifferential) {
+      let dissScore = 14 + dissectionFindingIds.length * 4 + (hasArmBpDifferential ? 6 : 0);
+      candidates.push({
+        label: 'Acute Aortic Dissection',
+        status: dissectionFindingIds.length >= 2 || hasArmBpDifferential ? 'Supported' : 'Uncertain',
+        score: dissScore,
+        rationale:
+          'Sudden tearing/ripping chest or interscapular pain with pulse or blood pressure differential requires emergent exclusion of acute aortic dissection.',
+        supportingFindingIds: [...dissectionFindingIds, ...chestPainFindingIds].slice(0, 5),
+        contradictingFindingIds: [],
+        missingInformation: [
+          'Emergent CT Angiography (CTA) of Chest, Abdomen, and Pelvis',
+          'Bilateral brachial blood pressure measurement and peripheral pulse exam',
+          'Stat 12-lead ECG and Type & Crossmatch',
+        ],
+        evidenceSourceIds: [],
+      });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // 8D. Acute Mesenteric Ischemia
+    // ──────────────────────────────────────────────────────────
+    const mesentericFindingIds = matchFindings([
+      'out of proportion', 'mesenteric ischemia', 'atrial fibrillation', 'afib', 'af', 'lactic acidosis',
+    ]);
+    if (
+      (hasAbdominalPain && (hasElevatedLactate || hasFeature(['out of proportion', 'atrial fibrillation', 'afib', 'af']))) ||
+      hasFeature(['mesenteric ischemia'])
+    ) {
+      let mesScore = 15 + (hasFeature(['out of proportion']) ? 6 : 0) + (hasElevatedLactate ? 5 : 0);
+      candidates.push({
+        label: 'Acute Mesenteric Ischemia',
+        status: 'Supported',
+        score: mesScore,
+        rationale:
+          'Severe abdominal pain out of proportion to physical exam findings with vascular risk (atrial fibrillation) and/or elevated serum lactate raises high suspicion for acute mesenteric ischemia.',
+        supportingFindingIds: [...abdoFindingIds, ...lactateLabIds, ...mesentericFindingIds].slice(0, 5),
+        contradictingFindingIds: [],
+        missingInformation: [
+          'Emergent biphasic CT Angiography (CTA) of Abdomen/Pelvis',
+          'Serial arterial blood gas (ABG) and serum lactate',
+          'Emergent vascular / general surgery consultation',
+        ],
+        evidenceSourceIds: [],
+      });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // 8E. Subarachnoid Hemorrhage (SAH)
+    // ──────────────────────────────────────────────────────────
+    const sahFindingIds = matchFindings([
+      'thunderclap', 'worst headache', 'subarachnoid', 'photophobia', 'neck stiffness', 'nuchal rigidity',
+    ]);
+    if (hasFeature(['thunderclap', 'worst headache', 'subarachnoid']) || (sahFindingIds.length >= 2 && !hasFever)) {
+      candidates.push({
+        label: 'Subarachnoid Hemorrhage (SAH)',
+        status: 'Supported',
+        score: 22,
+        rationale:
+          'Sudden-onset maximal-intensity ("thunderclap") headache with meningismus or photophobia requires emergent exclusion of aneurysmal subarachnoid hemorrhage.',
+        supportingFindingIds: sahFindingIds.slice(0, 5),
+        contradictingFindingIds: [],
+        missingInformation: [
+          'Stat non-contrast Head CT (<6 hours from onset)',
+          'CT Angiography (CTA) of Circle of Willis / Cerebral Vessels',
+          'Lumbar puncture for xanthochromia if non-contrast CT is negative',
+        ],
+        evidenceSourceIds: [],
+      });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // 8F. Acute Seizure / Status Epilepticus
+    // ──────────────────────────────────────────────────────────
+    const seizureFindingIds = matchFindings([
+      'seizure', 'tonic-clonic', 'convulsion', 'post-ictal', 'postictal', 'tongue biting', 'status epilepticus',
+    ]);
+    if (seizureFindingIds.length > 0) {
+      candidates.push({
+        label: 'Acute Seizure / Status Epilepticus',
+        status: 'Supported',
+        score: 18 + seizureFindingIds.length * 2,
+        rationale:
+          'Witnessed convulsive seizure activity with post-ictal state and/or lateral tongue biting. Metabolic, structural, and toxic precipitants must be evaluated.',
+        supportingFindingIds: seizureFindingIds.slice(0, 5),
+        contradictingFindingIds: [],
+        missingInformation: [
+          'Point-of-care capillary glucose and serum electrolytes (Na+, Ca2+, Mg2+)',
+          'Non-contrast Head CT and Electroencephalogram (EEG)',
+          'Antiepileptic drug (AED) levels and toxicology screen if applicable',
+        ],
+        evidenceSourceIds: [],
+      });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // 8G. Malaria / Endemic Febrile Illness (WHO Malaria 2023)
+    // ──────────────────────────────────────────────────────────
+    const malariaFindingIds = matchFindings([
+      'malaria', 'africa', 'endemic', 'tropical', 'cyclical fever', 'rigors', 'splenomegaly', 'plasmodium',
+    ]);
+    const hasNegativeMalariaRdt = hasFeature(['negative malaria', 'malaria rdt negative', 'rdt negative', 'smear negative']);
+    if (hasFever && malariaFindingIds.length > 0 && !hasNegativeMalariaRdt) {
+      candidates.push({
+        label: 'Malaria (Plasmodium Infection)',
+        status: malariaFindingIds.length >= 2 ? 'Supported' : 'Uncertain',
+        score: 14 + malariaFindingIds.length * 3,
+        rationale:
+          'Acute febrile illness with rigors, cyclical fever, splenomegaly, and/or endemic travel history. Parasitological confirmation via RDT or thick/thin blood film is required.',
+        supportingFindingIds: [...fevFindingIds, ...malariaFindingIds].slice(0, 5),
+        contradictingFindingIds: [],
+        missingInformation: [
+          'Malaria Rapid Diagnostic Test (RDT) and Giemsa thick/thin blood film',
+          'Full blood count (platelets for thrombocytopenia) and liver/renal panel',
+        ],
+        evidenceSourceIds: [],
+      });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // 8H. Ectopic Pregnancy (OB/GYN Emergency)
+    // ──────────────────────────────────────────────────────────
+    const ectopicFindingIds = matchFindings([
+      'amenorrhea', 'missed period', 'vaginal spotting', 'vaginal bleeding', 'cervical motion tenderness', 'ectopic', 'pelvic pain',
+    ]);
+    if (ectopicFindingIds.length >= 2 || hasFeature(['ectopic pregnancy'])) {
+      candidates.push({
+        label: 'Ectopic Pregnancy (Ruptured / Unruptured)',
+        status: 'Supported',
+        score: 20 + (hasTachycardia ? 4 : 0),
+        rationale:
+          'Lower abdominal/pelvic pain with amenorrhea, vaginal bleeding, or cervical motion tenderness in a reproductive-age patient requires immediate exclusion of ectopic pregnancy.',
+        supportingFindingIds: [...ectopicFindingIds, ...abdoFindingIds].slice(0, 5),
+        contradictingFindingIds: [],
+        missingInformation: [
+          'Stat urine and quantitative serum beta-hCG',
+          'Urgent transvaginal pelvic ultrasound',
+          'Type & Screen / Crossmatch and OB/GYN emergent consultation',
         ],
         evidenceSourceIds: [],
       });
